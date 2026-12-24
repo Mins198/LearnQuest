@@ -101,3 +101,48 @@ body {
 .voxel-idle {
   animation: voxelFloat 2.8s ease-in-out infinite;
 }
+
+/* Slide-out Sidebar Drawer (Desktop & Phone) */
+#app-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 16rem;
+  transform: translateX(-100%);
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 40;
+}
+
+#app-sidebar.sidebar-open {
+  transform: translateX(0);
+}
+
+#sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 27, 75, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 30;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+#sidebar-backdrop.backdrop-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (min-width: 768px) {
+  #app-main {
+    transition: margin-left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    margin-left: 0;
+  }
+  #app-screen.desktop-sidebar-open #app-main {
+    margin-left: 16rem;
+  }
+  #sidebar-backdrop {
+    display: none;
+  }
+}
