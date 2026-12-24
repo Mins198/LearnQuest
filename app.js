@@ -2029,7 +2029,11 @@ function renderEnrolmentView() {
     return;
   }
   const isAdd = enrolmentSubView === 'add';
-  vp.innerHTML = `<div class="lq-card-grad rounded-[36px] max-w-3xl mx-auto overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[320px]"><div class="md:col-span-9 p-8 flex flex-col justify-between border-r border-purple-900/30"><button onclick="enrolmentSubView='table';renderEnrolmentView()" class="text-slate-900 text-lg font-bold text-left"><i class="fa-solid fa-arrow-left"></i></button><div class="space-y-4"><input type="text" id="enrol-code-input" list="usm-codes" placeholder="Enter Subject Code (e.g. CPC351)" class="lq-input bg-white font-bold uppercase" /><datalist id="usm-codes">${state.subjects.map(s => `<option value="${s.code}">${s.title}</option>`).join('')}</datalist><div class="flex justify-end"><button onclick="${isAdd ? 'enrolAddSubject()' : 'enrolDeleteSubject()'}" class="lq-heading lq-yellow-pill text-purple-900 font-extrabold px-8 py-2 rounded-full text-xs">${isAdd ? 'ADD' : 'DELETE'}</button></div></div><p class="text-[11px] text-purple-900 font-semibold text-right">Catalogue: ${state.subjects.map(s => s.code).join(', ')}</p></div><div class="md:col-span-3 p-6 flex flex-col justify-center items-center space-y-4 bg-white/20"><button onclick="enrolmentSubView='add';renderEnrolmentView()" class="lq-heading text-xs font-bold underline ${isAdd ? 'text-purple-950' : 'text-purple-600'}">Add Subject</button><button onclick="enrolmentSubView='delete';renderEnrolmentView()" class="lq-heading text-xs font-bold underline ${!isAdd ? 'text-purple-950' : 'text-purple-600'}">Delete Subject</button></div></div>`;
+  const filteredSubjects = isAdd
+    ? state.subjects.filter(s => !currentUser.enrolled.includes(s.code))
+    : state.subjects.filter(s => currentUser.enrolled.includes(s.code));
+  const listLabel = isAdd ? 'Available to Add' : 'Currently Enrolled';
+  vp.innerHTML = `<div class="lq-card-grad rounded-[36px] max-w-3xl mx-auto overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[320px]"><div class="md:col-span-9 p-8 flex flex-col justify-between border-r border-purple-900/30"><button onclick="enrolmentSubView='table';renderEnrolmentView()" class="text-slate-900 text-lg font-bold text-left"><i class="fa-solid fa-arrow-left"></i></button><div class="space-y-4"><input type="text" id="enrol-code-input" list="usm-codes" placeholder="${filteredSubjects.length ? 'Select or enter Subject Code' : (isAdd ? 'All subjects already enrolled' : 'No enrolled subjects to delete')}" class="lq-input bg-white font-bold uppercase" /><datalist id="usm-codes">${filteredSubjects.map(s => `<option value="${s.code}">${s.title}</option>`).join('')}</datalist><div class="flex justify-end"><button onclick="${isAdd ? 'enrolAddSubject()' : 'enrolDeleteSubject()'}" class="lq-heading lq-yellow-pill text-purple-900 font-extrabold px-8 py-2 rounded-full text-xs">${isAdd ? 'ADD' : 'DELETE'}</button></div></div><p class="text-[11px] text-purple-900 font-semibold text-right">${listLabel}: ${filteredSubjects.length ? filteredSubjects.map(s => s.code).join(', ') : 'None'}</p></div><div class="md:col-span-3 p-6 flex flex-col justify-center items-center space-y-4 bg-white/20"><button onclick="enrolmentSubView='add';renderEnrolmentView()" class="lq-heading text-xs font-bold underline ${isAdd ? 'text-purple-950' : 'text-purple-600'}">Add Subject</button><button onclick="enrolmentSubView='delete';renderEnrolmentView()" class="lq-heading text-xs font-bold underline ${!isAdd ? 'text-purple-950' : 'text-purple-600'}">Delete Subject</button></div></div>`;
 }
 async function enrolAddSubject() { const c = document.getElementById('enrol-code-input').value.trim().toUpperCase(); if (!state.subjects.some(s => s.code === c)) return alert('Invalid USM Subject Code.'); if (!currentUser.enrolled.includes(c)) { currentUser.enrolled.push(c); await saveState(); } enrolmentSubView = 'table'; renderEnrolmentView(); }
 function enrolDeleteSubject() {
@@ -2054,15 +2058,27 @@ function enrolDeleteSubject() {
 }
 
 function renderMaterialsView() {
-  const vp = document.getElementById('viewport'), q = (document.getElementById('mat-search')?.value || '').toLowerCase();
+  const vp = document.getElementById('viewport');
+  const searchEl = document.getElementById('mat-search');
+  const wasSearchFocused = document.activeElement === searchEl;
+  const rawQ = searchEl ? searchEl.value : '';
+  const q = rawQ.toLowerCase();
   const codes = (currentUser.role === 'Admin' ? state.subjects.map(s => s.code) : currentUser.enrolled).filter(c => c.toLowerCase().includes(q));
   if (!activeMaterialSubject) {
-    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto min-h-[420px]"><div class="flex flex-wrap justify-between items-center gap-4 mb-8"><button onclick="openUploadMaterialModal()" class="lq-heading text-xs sm:text-sm font-bold text-purple-800 underline"><i class="fa-solid fa-upload mr-1.5"></i>Upload</button><input type="text" id="mat-search" oninput="renderMaterialsView()" value="${q}" placeholder="Search.." class="bg-white rounded-full px-5 py-2 text-xs font-bold w-64 shadow" /></div>${!codes.length ? `<p class="text-center py-14 text-xs font-bold text-purple-950">Enrol in subjects first under Subject Enrolment.</p>` : `<div class="grid grid-cols-1 sm:grid-cols-3 gap-6">${codes.map(c => `<button onclick="activeMaterialSubject='${c}';renderMaterialsView()" class="lq-subject-btn rounded-3xl h-32 flex flex-col items-center justify-center"><span class="lq-heading text-base font-bold text-purple-800 underline">${c}</span><span class="text-[11px] font-bold text-purple-900">${state.materials.filter(m => m.subject === c).length} file(s)</span></button>`).join('')}</div>`}</div>`;
+    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto min-h-[420px]"><div class="flex flex-wrap justify-between items-center gap-4 mb-8"><button onclick="openUploadMaterialModal()" class="lq-heading text-xs sm:text-sm font-bold text-purple-800 underline"><i class="fa-solid fa-upload mr-1.5"></i>Upload</button><input type="text" id="mat-search" oninput="renderMaterialsView()" value="${escapeHtml(rawQ)}" placeholder="Search.." class="bg-white rounded-full px-5 py-2 text-xs font-bold w-64 shadow" /></div>${!codes.length ? `<p class="text-center py-14 text-xs font-bold text-purple-950">Enrol in subjects first under Subject Enrolment.</p>` : `<div class="grid grid-cols-1 sm:grid-cols-3 gap-6">${codes.map(c => `<button onclick="activeMaterialSubject='${c}';renderMaterialsView()" class="lq-subject-btn rounded-3xl h-32 flex flex-col items-center justify-center"><span class="lq-heading text-base font-bold text-purple-800 underline">${c}</span><span class="text-[11px] font-bold text-purple-900">${state.materials.filter(m => m.subject === c).length} file(s)</span></button>`).join('')}</div>`}</div>`;
+    if (wasSearchFocused) {
+      const el = document.getElementById('mat-search');
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    }
     return;
   }
   const files = state.materials.filter(m => m.subject === activeMaterialSubject && (m.title.toLowerCase().includes(q) || m.fileName.toLowerCase().includes(q)));
   warmUpMaterialsInBackground(files);
-  vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto min-h-[420px]"><div class="flex flex-wrap justify-between items-center gap-4 mb-6"><button onclick="activeMaterialSubject=null;renderMaterialsView()" class="lq-heading text-sm font-bold text-purple-900"><i class="fa-solid fa-arrow-left mr-2"></i>${activeMaterialSubject} Repository</button><button onclick="openUploadMaterialModal('${activeMaterialSubject}')" class="lq-heading lq-yellow-pill px-5 py-2 rounded-full text-xs font-extrabold text-purple-950">+ Upload File</button></div><div class="space-y-3 max-h-96 overflow-y-auto custom-scroll pr-1">${!files.length ? `<p class="text-center text-xs font-bold text-purple-900 py-12 bg-white/50 rounded-3xl">No files uploaded yet.</p>` : files.map(m => `<div class="bg-white/90 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 shadow-sm"><div><span class="text-[10px] font-bold uppercase bg-purple-200 text-purple-900 px-2.5 py-0.5 rounded-full">${escapeHtml(m.category)} • Topic ${m.topic}</span><h4 class="font-bold text-sm text-purple-950 mt-1"><i class="fa-solid fa-file-lines text-purple-700 mr-1.5"></i>${escapeHtml(m.title)}</h4><p class="text-[11px] text-slate-600">${escapeHtml(m.fileName)} (${(m.fileSize / 1024).toFixed(1)} KB) • By ${escapeHtml(m.uploaderName)}</p></div><div class="flex flex-wrap gap-2"><button onclick="summarizeMaterialForStudent('${m.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-extrabold px-3.5 py-1.5 rounded-full shadow-sm"><i class="fa-solid fa-book-open-reader mr-1"></i>Final Exam Guide</button>${currentUser.role === 'Lecturer' ? `<button onclick="openAIQuizGeneratorModal('${m.id}')" class="bg-amber-300 hover:bg-amber-400 text-purple-950 text-[10px] font-extrabold px-3 py-1.5 rounded-full">AI to Quiz</button>` : ''}<button onclick="previewUploadedFile('${m.fileId}','${escapeHtml(m.fileName)}','${m.mimeType}')" class="bg-purple-100 text-purple-900 text-[11px] font-bold px-3.5 py-1.5 rounded-full">View</button><button onclick="downloadUploadedFile('${m.fileId}','${escapeHtml(m.fileName)}')" class="lq-heading bg-purple-700 text-white text-[10px] font-bold px-4 py-1.5 rounded-full">Download</button>${(currentUser.role === 'Admin' || currentUser.role === 'Lecturer') ? `<button onclick="flagMaterial('${m.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 text-[10px] font-bold px-3 py-1.5 rounded-full" title="Report Material"><i class="fa-solid fa-flag mr-1"></i>Report</button>` : ''}${(currentUser.role === 'Admin' || currentUser.id === m.uploaderId) ? `<button onclick="removeMaterial('${m.id}')" class="bg-red-600 text-white text-[10px] font-bold px-3 py-1.5 rounded-full">Delete</button>` : ''}</div></div>`).join('')}</div></div>`;
+  vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto min-h-[420px]"><div class="flex flex-wrap justify-between items-center gap-4 mb-6"><button onclick="activeMaterialSubject=null;renderMaterialsView()" class="lq-heading text-sm font-bold text-purple-900"><i class="fa-solid fa-arrow-left mr-2"></i>${activeMaterialSubject} Repository</button><div class="flex flex-wrap items-center gap-2"><input type="text" id="mat-search" oninput="renderMaterialsView()" value="${escapeHtml(rawQ)}" placeholder="Search files.." class="bg-white rounded-full px-4 py-2 text-xs font-bold w-48 shadow" /><button onclick="openUploadMaterialModal('${activeMaterialSubject}')" class="lq-heading lq-yellow-pill px-5 py-2 rounded-full text-xs font-extrabold text-purple-950">+ Upload File</button></div></div><div class="space-y-3 max-h-96 overflow-y-auto custom-scroll pr-1">${!files.length ? `<p class="text-center text-xs font-bold text-purple-900 py-12 bg-white/50 rounded-3xl">No files uploaded yet.</p>` : files.map(m => `<div class="bg-white/90 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 shadow-sm"><div><span class="text-[10px] font-bold uppercase bg-purple-200 text-purple-900 px-2.5 py-0.5 rounded-full">${escapeHtml(m.category)} • Topic ${m.topic}</span><h4 class="font-bold text-sm text-purple-950 mt-1"><i class="fa-solid fa-file-lines text-purple-700 mr-1.5"></i>${escapeHtml(m.title)}</h4><p class="text-[11px] text-slate-600">${escapeHtml(m.fileName)} (${(m.fileSize / 1024).toFixed(1)} KB) • By ${escapeHtml(m.uploaderName)}</p></div><div class="flex flex-wrap gap-2"><button onclick="summarizeMaterialForStudent('${m.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-extrabold px-3.5 py-1.5 rounded-full shadow-sm"><i class="fa-solid fa-book-open-reader mr-1"></i>Final Exam Guide</button>${currentUser.role === 'Lecturer' ? `<button onclick="openAIQuizGeneratorModal('${m.id}')" class="bg-amber-300 hover:bg-amber-400 text-purple-950 text-[10px] font-extrabold px-3 py-1.5 rounded-full">AI to Quiz</button>` : ''}<button onclick="previewUploadedFile('${m.fileId}','${escapeHtml(m.fileName)}','${m.mimeType}')" class="bg-purple-100 text-purple-900 text-[11px] font-bold px-3.5 py-1.5 rounded-full">View</button><button onclick="downloadUploadedFile('${m.fileId}','${escapeHtml(m.fileName)}')" class="lq-heading bg-purple-700 text-white text-[10px] font-bold px-4 py-1.5 rounded-full">Download</button>${currentUser.id !== m.uploaderId ? `<button onclick="flagMaterial('${m.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 text-[10px] font-bold px-3 py-1.5 rounded-full" title="Report Material"><i class="fa-solid fa-flag mr-1"></i>Report</button>` : ''}${(currentUser.role === 'Admin' || currentUser.id === m.uploaderId) ? `<button onclick="removeMaterial('${m.id}')" class="bg-red-600 text-white text-[10px] font-bold px-3 py-1.5 rounded-full">Delete</button>` : ''}</div></div>`).join('')}</div></div>`;
+  if (wasSearchFocused) {
+    const el = document.getElementById('mat-search');
+    if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  }
 }
 
 function openUploadMaterialModal(pre = '') {
@@ -2117,10 +2133,18 @@ function removeMaterial(id) {
 }
 
 function renderForumsView() {
-  const vp = document.getElementById('viewport'), q = (document.getElementById('forum-search')?.value || '').toLowerCase();
+  const vp = document.getElementById('viewport');
+  const searchEl = document.getElementById('forum-search');
+  const wasSearchFocused = document.activeElement === searchEl;
+  const rawQ = searchEl ? searchEl.value : '';
+  const q = rawQ.toLowerCase();
   const allowed = currentUser.role === 'Admin' ? state.subjects.map(s => s.code) : currentUser.enrolled;
   const posts = state.forums.filter(f => (currentUser.role === 'Admin' || allowed.includes(f.subject)) && (f.title.toLowerCase().includes(q) || f.subject.toLowerCase().includes(q)));
-  vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-6 sm:p-8 max-w-4xl mx-auto min-h-[420px]"><div class="flex flex-wrap justify-between items-center gap-4 mb-6"><button onclick="openNewForumModal()" class="lq-heading text-xs sm:text-sm font-bold text-purple-800 underline"><i class="fa-solid fa-plus mr-1.5"></i>Add Post</button><input type="text" id="forum-search" oninput="renderForumsView()" value="${q}" placeholder="Search.." class="bg-white rounded-full px-5 py-2 text-xs font-bold w-64 shadow" /></div><div class="space-y-5 max-h-[460px] overflow-y-auto custom-scroll pr-2">${!posts.length ? `<p class="text-center text-xs font-bold text-purple-900 py-12 bg-white/50 rounded-3xl">No forum posts yet.</p>` : posts.map(p => `<div class="lq-subcard-grad rounded-3xl p-6 shadow-md space-y-3"><div class="flex justify-between items-start"><div><h4 class="lq-heading text-xs font-bold text-purple-800 underline">${escapeHtml(p.authorName)} (${p.authorRole})</h4><p class="text-sm font-bold text-purple-950 mt-0.5">${escapeHtml(p.title)}</p></div><span class="lq-heading bg-yellow-300 text-purple-950 text-[10px] font-extrabold px-3 py-0.5 rounded-full">${p.subject}</span></div><p class="text-xs text-slate-800 whitespace-pre-line">${escapeHtml(p.body)}</p>${p.fileId ? `<div class="bg-gray-300/80 rounded-2xl p-3 flex justify-between items-center text-xs font-bold"><span><i class="fa-solid fa-paperclip mr-1"></i>${escapeHtml(p.fileName)}</span><button onclick="previewUploadedFile('${p.fileId}','${escapeHtml(p.fileName)}','${p.mimeType}')" class="bg-white px-3 py-1 rounded-full text-[10px]">View</button></div>` : ''}<div class="flex justify-end items-center gap-2"><span class="lq-heading text-[11px] font-bold text-purple-800">${p.likes} likes</span><button onclick="toggleLikeForum(${p.id})" class="w-7 h-7 rounded-full bg-gray-300 text-pink-600 text-xs"><i class="fa-solid fa-heart"></i></button><button onclick="openReplyModal(${p.id})" class="w-7 h-7 rounded-full bg-gray-300 text-purple-900 text-xs"><i class="fa-solid fa-reply"></i></button><button onclick="flagForumPost(${p.id})" class="w-7 h-7 rounded-full bg-gray-300 text-red-700 text-xs"><i class="fa-solid fa-flag"></i></button>${currentUser.role === 'Admin' ? `<button onclick="adminDeleteForum(${p.id},'${p.authorId}')" class="bg-red-600 text-white text-[10px] font-bold px-3 py-1 rounded-full">Delete</button>` : ''}</div><div class="pt-2 border-t border-purple-300/60 space-y-2">${(p.replies || []).map(r => `<div class="bg-white/60 rounded-xl p-2.5 flex justify-between text-xs"><div><strong class="text-purple-900">${escapeHtml(r.authorName)}:</strong> ${escapeHtml(r.text)}</div><button onclick="likeReply(${p.id},${r.id})" class="text-[10px] font-bold text-pink-700"><i class="fa-solid fa-heart mr-1"></i>${r.likes}</button></div>`).join('')}</div></div>`).join('')}</div></div>`;
+  vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-6 sm:p-8 max-w-4xl mx-auto min-h-[420px]"><div class="flex flex-wrap justify-between items-center gap-4 mb-6"><button onclick="openNewForumModal()" class="lq-heading text-xs sm:text-sm font-bold text-purple-800 underline"><i class="fa-solid fa-plus mr-1.5"></i>Add Post</button><input type="text" id="forum-search" oninput="renderForumsView()" value="${escapeHtml(rawQ)}" placeholder="Search.." class="bg-white rounded-full px-5 py-2 text-xs font-bold w-64 shadow" /></div><div class="space-y-5 max-h-[460px] overflow-y-auto custom-scroll pr-2">${!posts.length ? `<p class="text-center text-xs font-bold text-purple-900 py-12 bg-white/50 rounded-3xl">No forum posts yet.</p>` : posts.map(p => `<div class="lq-subcard-grad rounded-3xl p-6 shadow-md space-y-3"><div class="flex justify-between items-start"><div><h4 class="lq-heading text-xs font-bold text-purple-800 underline">${escapeHtml(p.authorName)} (${p.authorRole})</h4><p class="text-sm font-bold text-purple-950 mt-0.5">${escapeHtml(p.title)}</p></div><span class="lq-heading bg-yellow-300 text-purple-950 text-[10px] font-extrabold px-3 py-0.5 rounded-full">${p.subject}</span></div><p class="text-xs text-slate-800 whitespace-pre-line">${escapeHtml(p.body)}</p>${p.fileId ? `<div class="bg-gray-300/80 rounded-2xl p-3 flex justify-between items-center text-xs font-bold"><span><i class="fa-solid fa-paperclip mr-1"></i>${escapeHtml(p.fileName)}</span><button onclick="previewUploadedFile('${p.fileId}','${escapeHtml(p.fileName)}','${p.mimeType}')" class="bg-white px-3 py-1 rounded-full text-[10px]">View</button></div>` : ''}<div class="flex justify-end items-center gap-2"><span class="lq-heading text-[11px] font-bold text-purple-800">${p.likes} likes</span><button onclick="toggleLikeForum(${p.id})" class="w-7 h-7 rounded-full bg-gray-300 text-pink-600 text-xs"><i class="fa-solid fa-heart"></i></button><button onclick="openReplyModal(${p.id})" class="w-7 h-7 rounded-full bg-gray-300 text-purple-900 text-xs"><i class="fa-solid fa-reply"></i></button>${currentUser.id !== p.authorId ? `<button onclick="flagForumPost(${p.id})" class="w-7 h-7 rounded-full bg-gray-300 text-red-700 text-xs" title="Report Post"><i class="fa-solid fa-flag"></i></button>` : ''}${(currentUser.role === 'Admin' || currentUser.id === p.authorId) ? `<button onclick="adminDeleteForum(${p.id},'${p.authorId}')" class="bg-red-600 text-white text-[10px] font-bold px-3 py-1 rounded-full">Delete</button>` : ''}</div><div class="pt-2 border-t border-purple-300/60 space-y-2">${(p.replies || []).map(r => `<div class="bg-white/60 rounded-xl p-2.5 flex justify-between text-xs"><div><strong class="text-purple-900">${escapeHtml(r.authorName)}:</strong> ${escapeHtml(r.text)}</div><button onclick="likeReply(${p.id},${r.id})" class="text-[10px] font-bold text-pink-700"><i class="fa-solid fa-heart mr-1"></i>${r.likes}</button></div>`).join('')}</div></div>`).join('')}</div></div>`;
+  if (wasSearchFocused) {
+    const el = document.getElementById('forum-search');
+    if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  }
 }
 function openNewForumModal() {
   const list = currentUser.role === 'Admin' ? state.subjects.map(s => s.code) : currentUser.enrolled; if (!list.length) return alert('Enrol in a subject first.');
@@ -2236,14 +2260,19 @@ async function adminIgnoreMaterialReport(matId) {
 function adminDeleteForum(pid, aid) {
   const p = state.forums.find(x => x.id === pid);
   if (!p) return;
+  const isOwnPost = currentUser.id === p.authorId;
   openConfirmModal({
     title: 'Delete Forum Post?',
-    message: `Delete "${p.title}" by ${p.authorName} and send a guideline warning to the author?`,
+    message: isOwnPost
+      ? `Are you sure you want to permanently delete your post "${p.title}"?`
+      : `Delete "${p.title}" by ${p.authorName} and send a guideline warning to the author?`,
     confirmText: 'Delete Post',
     onConfirm: async () => {
       if (p.fileId) await deleteFileBlob(p.fileId);
-      const au = state.users.find(u => u.id === aid);
-      if (au) (au.warnings = au.warnings || []).push('Your forum post was removed for violating guidelines.');
+      if (!isOwnPost && currentUser.role === 'Admin') {
+        const au = state.users.find(u => u.id === aid);
+        if (au) (au.warnings = au.warnings || []).push('Your forum post was removed for violating guidelines.');
+      }
       state.forums = state.forums.filter(x => x.id !== pid);
       await saveState();
       if (currentSection === 'admin') renderAdminView();
@@ -2305,6 +2334,7 @@ function renderQuizzesView() {
           <span class="lq-heading text-[10px] font-bold bg-purple-900 text-yellow-300 px-3 py-1 rounded-full uppercase">${currentUser.role} Inspector Mode • Attempts Disabled</span>
           <h3 class="lq-heading text-sm sm:text-base font-bold text-purple-950 mt-2">${qObj.subject} : TOPIC ${qObj.topic} : ${escapeHtml(qObj.title)}</h3>
           <p class="text-[11px] font-semibold text-purple-800 mt-1">By ${escapeHtml(qObj.authorName)} • Duration: ${qObj.duration} mins • Max Attempts: ${qObj.maxAttempts} • ${qObj.questions.length} Question(s)</p>
+          ${(currentUser.role === 'Lecturer' || currentUser.role === 'Admin') ? `<div class="mt-3"><button onclick="deleteQuiz('${qObj.id}')" class="lq-heading bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-4 py-1.5 rounded-full shadow-sm"><i class="fa-solid fa-trash-can mr-1"></i>Delete Quiz</button></div>` : ''}
         </div>
 
         <!-- Student Marks & Performance Summary -->
@@ -2597,6 +2627,24 @@ async function publishCreatedQuiz() {
   renderQuizzesView();
 }
 function openQuizDetail(id) { const q = state.quizzes.find(x => x.id === id); if (q) { quizNav.step = 'detail'; quizNav.quizObj = q; quizNav.running = false; quizNav.lastReview = null; renderQuizzesView(); } }
+function deleteQuiz(quizId) {
+  if (currentUser.role !== 'Lecturer' && currentUser.role !== 'Admin') return;
+  const q = state.quizzes.find(x => x.id === quizId);
+  if (!q) return;
+  openConfirmModal({
+    title: 'Delete Quiz?',
+    message: `Are you sure you want to permanently delete "${q.title}" (${q.subject} Topic ${q.topic}) and all student attempt records for this quiz?`,
+    confirmText: 'Delete Quiz',
+    onConfirm: async () => {
+      state.quizzes = state.quizzes.filter(x => x.id !== quizId);
+      state.attempts = state.attempts.filter(a => a.quizId !== quizId);
+      await saveState();
+      quizNav.step = 'quizzes';
+      quizNav.quizObj = null;
+      renderQuizzesView();
+    }
+  });
+}
 function beginQuizRun() {
   if (currentUser.role !== 'Student') return alert('Only students can attempt quizzes.');
   const q = quizNav.quizObj;
