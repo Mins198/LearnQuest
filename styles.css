@@ -1,0 +1,103 @@
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+.lq-heading {
+  font-family: 'Orbitron', sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.lq-sidebar-grad {
+  background: linear-gradient(180deg, #5B18C8 0%, #6828D6 55%, #8B5CF6 100%);
+}
+
+.lq-main-bg {
+  background: linear-gradient(180deg, #FFFFFF 0%, #EDE4FF 45%, #8F5BFF 100%);
+}
+
+.lq-card-grad {
+  background: linear-gradient(180deg, rgba(255,255,255,0.96) 0%, rgba(226,204,255,0.92) 55%, rgba(188,145,255,0.95) 100%);
+  box-shadow: 0 20px 45px rgba(74, 21, 155, 0.22);
+}
+
+.lq-subcard-grad {
+  background: linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(216,184,255,0.90) 100%);
+}
+
+.lq-subject-btn {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FDF8B8 42%, #FCE823 100%);
+  box-shadow: 0 10px 24px rgba(104, 40, 214, 0.18);
+  transition: all 0.2s ease;
+}
+
+.lq-subject-btn:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 14px 28px rgba(104, 40, 214, 0.28);
+}
+
+.lq-yellow-pill {
+  background: linear-gradient(180deg, #FFF566 0%, #FACC15 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  transition: all 0.15s ease;
+}
+
+.lq-yellow-pill:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.lq-input {
+  width: 100%;
+  background: rgba(209, 213, 219, 0.9);
+  border: 1px solid rgba(156, 163, 175, 0.6);
+  border-radius: 9999px;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.8rem;
+  color: #0f172a;
+  outline: none;
+}
+
+.lq-input:focus {
+  box-shadow: 0 0 0 2px #6d28d9;
+}
+
+.nav-item-active span {
+  color: #FACC15 !important;
+  font-weight: 700;
+}
+
+.nav-item-active .nav-dot {
+  background-color: #FACC15 !important;
+  box-shadow: 0 0 10px #FACC15;
+}
+
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: #5B18C8;
+  border-radius: 8px;
+}
+
+.pixel-art {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+@keyframes voxelFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+.voxel-idle {
+  animation: voxelFloat 2.8s ease-in-out infinite;
+}
