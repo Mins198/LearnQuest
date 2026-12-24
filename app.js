@@ -15,14 +15,7 @@ const DB_CFG = {
   measurementId: "G-8QDVRMHVS0"
 };
 
-function getAIKey() {
-  let key = localStorage.getItem('lq_ai_key') || '';
-  if (!key) {
-    key = (prompt('Enter your Gemini / Vertex AI API Key (saved locally in this browser):') || '').trim();
-    if (key) localStorage.setItem('lq_ai_key', key);
-  }
-  return key;
-}
+const AI_PROXY_URL = "https://learnquest-ai.adsyahmi198.workers.dev";
 
 const defaultSubjects = [
   { code: 'CPC351', title: 'Principle Of Data Analytics', type: 'E', unit: 3 },
@@ -1097,14 +1090,7 @@ async function callVisionAwareAI(mat, cleanProse, promptText) {
   parts.push({ text: promptText });
 
   const genCfg = { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 6144 };
-  const apiKey = getAIKey();
-  if (!apiKey) return null;
-  const urls = [
-    `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-    `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash-001:generateContent?key=${encodeURIComponent(apiKey)}`,
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`
-  ];
+  const urls = [AI_PROXY_URL];
 
   const controllers = urls.map(() => new AbortController());
   const timer = setTimeout(() => controllers.forEach(c => c.abort()), 14000);
