@@ -137,7 +137,7 @@ let state = {
     equippedIds: { clothes: 'clothes-6', pants: 'pants-3', accessories: 'acc-7' }, inventory: [...ALL_AVATAR_IDS],
     warnings: [], photoDataUrl: null
   }],
-  subjects: [...defaultSubjects], materials: [], quizzes: [], attempts: [], forums: [], appointments: []
+  subjects: [...defaultSubjects], materials: [], quizzes: [], attempts: [], forums: [], appointments: [], announcements: [], messages: []
 };
 
 let fsDb = null, isCloud = false, idbFallback = null;
@@ -148,6 +148,7 @@ let activeMaterialSubject = null, questTab = 'Main Quest', leaderboardMode = 'To
 let quizNav = { step: 'subjects', subject: null, topic: 1, quizObj: null, running: false, timeLeft: 0, lastReview: null };
 let calYear = new Date().getFullYear(), calMonth = new Date().getMonth(), selectedDateISO = new Date().toISOString().split('T')[0];
 let avatarPreviewTryOn = null, builderQuestions = [], currentAISourceMaterialName = null, tempCounterSlots = [];
+let timelineDayFilter = '30', timelineSortBy = 'date';
 
 const ramTextCache = new Map();
 const ramBlobCache = new Map();
@@ -185,6 +186,11 @@ async function initStorageEngine() {
           const me = state.users.find(u => u.id === currentUser.id);
           if (!me) { logout(); showAuthMsg('Your account has been deleted from the database.', 'err'); return; }
           currentUser = me; updateAdminBadge(); renderNotifications();
+          if (document.getElementById('chat-drawer')?.classList.contains('chat-open')) {
+            localStorage.setItem('lq_chat_seen_' + currentUser.id, String(Date.now()));
+            renderChatMessages();
+          }
+          updateChatBadge();
           if (!quizNav.running && document.getElementById('modal-overlay').classList.contains('hidden')) navigate(currentSection, true);
         }
       }
@@ -1263,6 +1269,7 @@ function renderStudyGuideHTML(guide) {
 
 async function summarizeMaterialForStudent(matId, forceRefresh = false) {
   const mat = state.materials.find(m => m.id === matId); if (!mat) return;
+  recordRecentItem({ type: 'material', id: mat.id, subject: mat.subject, title: mat.title });
   const cacheKey = `${mat.id}__FINAL_EXAM_GUIDE`;
 
   openModal(`
@@ -1457,8 +1464,16 @@ function renderAdminView() {
 
   vp.innerHTML = `
     <div class="space-y-6 max-w-4xl mx-auto">
+      <div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="lq-heading text-sm font-bold text-purple-900">1. Campus &amp; Course Announcements (${(state.announcements || []).length})</h3>
+          <button onclick="openAnnouncementModal()" class="lq-heading lq-yellow-pill text-purple-950 text-[10px] font-extrabold px-4 py-1.5 rounded-full">+ Post Announcement</button>
+        </div>
+        ${!(state.announcements || []).length ? `<p class="text-xs font-semibold text-purple-900 bg-white/60 rounded-2xl p-4 text-center">No announcements posted yet.</p>` : `<div class="space-y-2 max-h-52 overflow-y-auto custom-scroll pr-1">${(state.announcements || []).map(a => `<div class="bg-white/85 rounded-2xl px-4 py-3 flex justify-between items-center gap-3 text-xs shadow-sm"><div><span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full ${a.scope==='CAMPUS'?'bg-red-100 text-red-800':'bg-purple-200 text-purple-900'}">${escapeHtml(a.scope)}</span> <strong class="text-purple-950 ml-1">${escapeHtml(a.title)}</strong><p class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(a.body)}</p></div><button onclick="deleteAnnouncement('${a.id}')" class="bg-red-600 text-white text-[10px] font-bold px-3 py-1 rounded-full shrink-0">Delete</button></div>`).join('')}</div>`}
+      </div>
+
       <div class="lq-card-grad rounded-[32px] p-6 sm:p-8">
-        <h3 class="lq-heading text-sm font-bold text-purple-900 mb-4">1. Pending Lecturer Registrations (${pending.length})</h3>
+        <h3 class="lq-heading text-sm font-bold text-purple-900 mb-4">2. Pending Lecturer Registrations (${pending.length})</h3>
         ${!pending.length ? `<p class="text-xs font-semibold text-purple-900 bg-white/60 rounded-2xl p-4 text-center">No pending Lecturer registrations right now.</p>` : `
           <div class="space-y-3">${pending.map(l => `
             <div class="bg-white/85 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 shadow-sm">
@@ -1472,18 +1487,19 @@ function renderAdminView() {
       </div>
 
       <div class="lq-card-grad rounded-[32px] p-6 sm:p-8">
-        <h3 class="lq-heading text-sm font-bold text-purple-900 mb-4">2. Official USM Subject Catalogue</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 mb-4">
+        <h3 class="lq-heading text-sm font-bold text-purple-900 mb-4">3. Official USM Subject Catalogue</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 mb-4">
           <input type="text" id="adm-subj-code" placeholder="Code (e.g. CPC352)" class="bg-white rounded-full px-4 py-2 text-xs font-bold uppercase" />
           <input type="text" id="adm-subj-title" placeholder="Subject Title" class="sm:col-span-2 bg-white rounded-full px-4 py-2 text-xs font-bold" />
-          <select id="adm-subj-type" class="bg-white rounded-full px-3 py-2 text-xs font-bold"><option value="T">T (Core)</option><option value="E">E (Elective)</option></select>
-          <button onclick="adminAddCatalogSubject()" class="lq-heading lq-yellow-pill text-purple-950 text-xs font-extrabold py-2 px-4 rounded-full">+ Add</button>
+          <select id="adm-subj-school" class="bg-white rounded-full px-3 py-2 text-xs font-bold"><option value="COMPUTER SCIENCES">Computer Sciences</option><option value="MATHEMATICAL SCIENCES">Math Sciences</option><option value="MANAGEMENT">Management</option></select>
+          <select id="adm-subj-sem" class="bg-white rounded-full px-3 py-2 text-xs font-bold"><option value="Semester I">Semester I</option><option value="Semester II">Semester II</option><option value="KSCP">KSCP</option></select>
+          <div class="flex gap-1.5"><select id="adm-subj-type" class="bg-white rounded-full px-2.5 py-2 text-xs font-bold"><option value="T">T</option><option value="E">E</option></select><button onclick="adminAddCatalogSubject()" class="lq-heading lq-yellow-pill text-purple-950 text-xs font-extrabold py-2 px-4 rounded-full flex-1">+ Add</button></div>
         </div>
-        <div class="flex flex-wrap gap-2">${state.subjects.map(s => `<span class="bg-white/80 text-purple-950 text-xs font-bold px-3 py-1.5 rounded-full border border-purple-300">${s.code}: ${s.title} (${s.type})</span>`).join('')}</div>
+        <div class="flex flex-wrap gap-2">${state.subjects.map(s => `<span class="bg-white/80 text-purple-950 text-xs font-bold pl-3 pr-2 py-1.5 rounded-full border border-purple-300 inline-flex items-center gap-2">${s.code}: ${escapeHtml(s.title)} (${s.type})<button onclick="adminDeleteCatalogSubject('${s.code}')" class="w-4 h-4 rounded-full bg-red-600 hover:bg-red-700 text-white text-[9px] flex items-center justify-center" title="Delete Subject">✕</button></span>`).join('')}</div>
       </div>
 
       <div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-4">
-        <h3 class="lq-heading text-sm font-bold text-purple-900">3. Reported Content Moderation (${reportedForums.length + reportedMaterials.length})</h3>
+        <h3 class="lq-heading text-sm font-bold text-purple-900">4. Reported Content Moderation (${reportedForums.length + reportedMaterials.length})</h3>
         ${(reportedForums.length === 0 && reportedMaterials.length === 0)
           ? `<p class="text-xs font-semibold text-purple-900 bg-white/60 rounded-2xl p-4 text-center">No reported forum posts or materials right now.</p>`
           : `
@@ -1523,7 +1539,7 @@ function renderAdminView() {
       </div>
 
       <div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-4">
-        <h3 class="lq-heading text-sm font-bold text-purple-900">4. Registered Users (${allUsers.length}) &amp; Account Database Control</h3>
+        <h3 class="lq-heading text-sm font-bold text-purple-900">5. Registered Users (${allUsers.length}) &amp; Account Database Control</h3>
         <div class="max-h-64 overflow-y-auto custom-scroll space-y-2 pr-1">
           ${!allUsers.length ? `<p class="text-xs text-center text-purple-900 py-4">No registered users yet.</p>` : allUsers.map(u => `
             <div class="bg-white/85 rounded-2xl px-4 py-3 flex flex-wrap justify-between items-center gap-3 text-xs shadow-sm">
@@ -1568,7 +1584,8 @@ function adminDeleteUserAccount(userId) {
         .filter(f => f.authorId !== userId)
         .map(f => ({ ...f, replies: (f.replies || []).filter(r => r.authorId !== userId) }));
       state.appointments = state.appointments.filter(a => a.studentId !== userId && a.lecturerId !== userId);
-
+      state.messages = (state.messages || []).filter(m => m.senderId !== userId && !m.room.includes(userId));
+      state.announcements = (state.announcements || []).filter(a => a.authorId !== userId);
       await saveState();
       renderAdminView();
     }
@@ -1579,9 +1596,32 @@ async function adminAddCatalogSubject() {
   const code = document.getElementById('adm-subj-code').value.trim().toUpperCase();
   const title = document.getElementById('adm-subj-title').value.trim();
   const type = document.getElementById('adm-subj-type').value;
+  const school = document.getElementById('adm-subj-school')?.value || 'COMPUTER SCIENCES';
+  const semester = document.getElementById('adm-subj-sem')?.value || 'Semester I';
   if (!code || !title) return alert('Enter Code and Title.');
-  if (!state.subjects.some(s => s.code === code)) { state.subjects.push({ code, title, type, unit: 3 }); await saveState(); }
+  if (!state.subjects.some(s => s.code === code)) {
+    state.subjects.push({ code, title, type, unit: 3, school, semester });
+    state.users.filter(u => u.role === 'Admin').forEach(a => { if (!a.enrolled.includes(code)) a.enrolled.push(code); });
+    await saveState();
+  }
   renderAdminView();
+}
+
+function adminDeleteCatalogSubject(code) {
+  if (currentUser.role !== 'Admin') return;
+  const s = state.subjects.find(x => x.code === code);
+  if (!s) return;
+  openConfirmModal({
+    title: 'Delete Official Subject?',
+    message: `Permanently remove "${s.code}: ${s.title}" from the Official USM Subject Catalogue and unenroll all users from it?`,
+    confirmText: 'Delete Subject',
+    onConfirm: async () => {
+      state.subjects = state.subjects.filter(x => x.code !== code);
+      state.users.forEach(u => { u.enrolled = (u.enrolled || []).filter(c => c !== code); });
+      await saveState();
+      renderAdminView();
+    }
+  });
 }
 
 function showAuthMsg(text, type = 'err') {
@@ -1641,6 +1681,10 @@ function enterAppAsUser(user) {
   document.getElementById('app-screen').classList.remove('hidden');
   document.getElementById('role-pill').innerText = user.role.toUpperCase();
   document.getElementById('nav-admin').classList.toggle('hidden', user.role !== 'Admin');
+  document.getElementById('nav-dashboard')?.classList.toggle('hidden', user.role === 'Admin');
+  document.getElementById('nav-calendar')?.classList.toggle('hidden', user.role !== 'Student');
+  document.getElementById('chat-toggle-btn')?.classList.toggle('hidden', user.role === 'Admin');
+  document.getElementById('nav-grades')?.classList.toggle('hidden', user.role !== 'Student');
   document.getElementById('nav-quests').classList.toggle('hidden', user.role !== 'Student');
   document.getElementById('nav-achievements').classList.toggle('hidden', user.role !== 'Student');
   document.getElementById('nav-appointments').classList.toggle('hidden', user.role === 'Admin');
@@ -1648,8 +1692,10 @@ function enterAppAsUser(user) {
   renderNotifications();
   warmUpMaterialsInBackground(state.materials);
   toggleSidebar(window.innerWidth >= 768);
-  if (user.role === 'Admin') navigate('admin');
-  else { profileSubView = 'main'; navigate('profile'); }
+  updateChatBadge();
+  const savedSec = localStorage.getItem('lq_last_section');
+  if (user.role === 'Admin') navigate(savedSec && savedSec !== 'dashboard' && savedSec !== 'calendar' && savedSec !== 'appointments' ? savedSec : 'admin');
+  else navigate(savedSec || 'dashboard');
 }
 
 function restoreUserSession() {
@@ -1674,7 +1720,10 @@ function handleLogin(e) {
 function logout() {
   if (quizTimerInterval) clearInterval(quizTimerInterval);
   localStorage.removeItem('lq_logged_in_user_id');
+  localStorage.removeItem('lq_last_section');
   currentUser = null;
+  toggleChatDrawer(false);
+  toggleNotifPopover(false);
   document.getElementById('app-screen').classList.add('hidden');
   document.getElementById('auth-screen').classList.remove('hidden');
 }
@@ -1696,22 +1745,51 @@ function updateAdminBadge() {
   if (b) { b.innerText = cnt; b.classList.toggle('hidden', cnt === 0); }
 }
 
-function renderNotifications() {
-  if (!currentUser) return;
-  const area = document.getElementById('notifications-area'); area.innerHTML = '';
+function getReadNotifKeys() {
+  if (!currentUser) return [];
+  try { return JSON.parse(localStorage.getItem('lq_read_notifs_' + currentUser.id) || '[]'); } catch (_) { return []; }
+}
+function getAllUserNotifications() {
+  if (!currentUser) return [];
+  const list = [];
   if (currentUser.role !== 'Admin') {
     const today = new Date(), tmr = new Date(today); tmr.setDate(today.getDate() + 1);
     const tmrISO = tmr.toISOString().split('T')[0], todayISO = today.toISOString().split('T')[0];
     state.appointments.filter(a => (a.studentId === currentUser.id || a.lecturerId === currentUser.id) && a.status === 'APPROVED' && (a.dateISO === tmrISO || a.dateISO === todayISO))
-      .forEach(a => area.innerHTML += `<div class="bg-amber-100 border border-amber-400 text-amber-950 px-4 py-2 rounded-2xl text-xs shadow-sm"><i class="fa-solid fa-bell mr-1.5"></i><strong>Consultation Reminder:</strong> ${a.subject} (${escapeHtml(a.studentName)} &amp; ${escapeHtml(a.lecturerName)}) on <strong>${a.dateISO} at ${a.time}</strong> (${escapeHtml(a.location)}).</div>`);
+      .forEach(a => list.push({ key: 'appt-rem-' + a.id, type: 'amber', icon: 'fa-bell', title: 'Consultation Reminder', text: `${a.subject} (${a.studentName} & ${a.lecturerName}) on ${a.dateISO} at ${a.time} (${a.location}).`, actionJs: "apptSubView='upcoming';toggleNotifPopover(false);navigate('appointments')", actionLabel: 'View' }));
   }
   if (currentUser.role === 'Student') {
     state.appointments.filter(a => a.studentId === currentUser.id && a.status === 'COUNTER_OFFERED')
-      .forEach(a => area.innerHTML += `<div class="bg-purple-100 border border-purple-400 text-purple-950 px-4 py-2 rounded-2xl text-xs flex justify-between items-center shadow-sm"><span><i class="fa-solid fa-calendar-day mr-1.5"></i><strong>${escapeHtml(a.lecturerName)}</strong> suggested ${a.proposedSlots.length} alternative free time(s) for ${a.subject}.</span><button onclick="apptSubView='upcoming';navigate('appointments')" class="lq-heading bg-purple-700 text-white text-[10px] font-bold px-3 py-1 rounded-full">Pick Time</button></div>`);
+      .forEach(a => list.push({ key: 'appt-co-' + a.id, type: 'purple', icon: 'fa-calendar-day', title: 'Alternative Times Offered', text: `${a.lecturerName} suggested ${a.proposedSlots.length} free slot(s) for ${a.subject}.`, actionJs: "apptSubView='upcoming';toggleNotifPopover(false);navigate('appointments')", actionLabel: 'Pick Time' }));
   }
-  (currentUser.warnings || []).forEach((w, idx) => area.innerHTML += `<div class="bg-red-100 border border-red-400 text-red-950 px-4 py-2 rounded-2xl text-xs flex justify-between items-center"><span><i class="fa-solid fa-circle-exclamation mr-1.5"></i><strong>Notice:</strong> ${escapeHtml(w)}</span><button onclick="dismissWarning(${idx})" class="font-bold ml-2">✕</button></div>`);
+  (currentUser.warnings || []).forEach((w, idx) => list.push({ key: 'warn-' + idx + '-' + w.slice(0, 16), type: 'red', icon: 'fa-circle-exclamation', title: 'Admin Notice', text: w, dismissIdx: idx }));
+  return list;
 }
-
+function toggleNotifPopover(force) {
+  const pop = document.getElementById('notif-popover');
+  if (!pop) return;
+  const show = typeof force === 'boolean' ? force : pop.classList.contains('hidden');
+  pop.classList.toggle('hidden', !show);
+  if (show) renderNotifications();
+}
+function markAllNotificationsRead() {
+  if (!currentUser) return;
+  localStorage.setItem('lq_read_notifs_' + currentUser.id, JSON.stringify(getAllUserNotifications().map(n => n.key)));
+  renderNotifications();
+}
+function renderNotifications() {
+  if (!currentUser) return;
+  const all = getAllUserNotifications(), readKeys = new Set(getReadNotifKeys()), unread = all.filter(n => !readKeys.has(n.key)).length;
+  const badge = document.getElementById('notif-bell-badge');
+  if (badge) { badge.innerText = unread; badge.classList.toggle('hidden', unread === 0); }
+  const listEl = document.getElementById('notif-popover-list');
+  if (!listEl) return;
+  if (!all.length) { listEl.innerHTML = `<p class="text-center text-slate-500 font-semibold py-6">You have no notifications.</p>`; return; }
+  listEl.innerHTML = all.map(n => {
+    const isUnread = !readKeys.has(n.key), bg = n.type === 'red' ? 'bg-red-50 border-red-200' : (n.type === 'amber' ? 'bg-amber-50 border-amber-200' : 'bg-purple-50 border-purple-200');
+    return `<div class="rounded-2xl p-3 border ${bg} ${isUnread ? 'ring-1 ring-purple-500' : 'opacity-75'} space-y-1"><div class="flex justify-between items-start gap-2"><p class="font-extrabold text-purple-950 text-[11px]"><i class="fa-solid ${n.icon} mr-1"></i>${escapeHtml(n.title)} ${isUnread ? '<span class="inline-block w-2 h-2 rounded-full bg-purple-600 ml-1"></span>' : ''}</p>${typeof n.dismissIdx === 'number' ? `<button onclick="dismissWarning(${n.dismissIdx})" class="text-red-700 font-bold text-xs">✕</button>` : ''}</div><p class="text-[11px] text-slate-700 leading-snug">${escapeHtml(n.text)}</p>${n.actionJs ? `<div class="pt-1"><button onclick="${n.actionJs}" class="lq-heading bg-purple-700 text-white text-[9px] font-bold px-3 py-1 rounded-full">${n.actionLabel}</button></div>` : ''}</div>`;
+  }).join('');
+}
 async function dismissWarning(i) { currentUser.warnings.splice(i, 1); await saveState(); renderNotifications(); }
 
 async function awardStudentOnly(rm, xp) {
@@ -1740,16 +1818,17 @@ function toggleSidebar(forceState) {
 
 function navigate(section, silent = false) {
   if (window.innerWidth < 768) toggleSidebar(false);
-  if ((section === 'quests' || section === 'achievements') && currentUser.role !== 'Student') section = 'profile';
-  if (section === 'appointments' && currentUser.role === 'Admin') section = 'admin';
-  if (section === 'admin' && currentUser.role !== 'Admin') section = 'profile';
+  if ((section === 'quests' || section === 'achievements' || section === 'grades' || section === 'calendar') && currentUser.role !== 'Student') section = currentUser.role === 'Admin' ? 'admin' : 'dashboard';
+  if ((section === 'appointments' || section === 'dashboard') && currentUser.role === 'Admin') section = 'admin';
+  if (section === 'admin' && currentUser.role !== 'Admin') section = 'dashboard';
   currentSection = section;
+  localStorage.setItem('lq_last_section', section);
   if (!silent && quizTimerInterval && section !== 'quizzes') { clearInterval(quizTimerInterval); quizNav.running = false; }
-  ['admin','profile','enrolment','materials','forums','quizzes','quests','achievements','leaderboards','appointments'].forEach(id => document.getElementById('nav-' + id)?.classList.remove('nav-item-active'));
+  ['admin','dashboard','profile','enrolment','materials','forums','quizzes','grades','quests','achievements','leaderboards','calendar','appointments'].forEach(id => document.getElementById('nav-' + id)?.classList.remove('nav-item-active'));
   document.getElementById('nav-' + section)?.classList.add('nav-item-active');
-  const titles = { admin:'Platform Management', profile:currentUser.role+' Profile', enrolment:'Subject Enrolment', materials:'Materials', forums:'Community', quizzes:'Quizzes', quests:'Quests', achievements:'Achievements', leaderboards:'Leaderboards', appointments:'Appointment' };
+  const titles = { admin:'Platform Management', dashboard:'Dashboard', profile:currentUser.role+' Profile', enrolment:'Subject Enrolment', materials:'Materials', forums:'Community', quizzes:'Quizzes', grades:'My Grades', quests:'Quests', achievements:'Achievements', leaderboards:'Leaderboards', calendar:'Study Calendar', appointments:'Appointment' };
   document.getElementById('page-subtitle').innerText = titles[section] || 'LearnQuest';
-  ({ admin:renderAdminView, profile:renderProfileView, enrolment:renderEnrolmentView, materials:renderMaterialsView, forums:renderForumsView, quizzes:renderQuizzesView, quests:renderQuestsView, achievements:renderAchievementsView, leaderboards:renderLeaderboardsView, appointments:renderAppointmentsView })[section]?.();
+  ({ admin:renderAdminView, dashboard:renderDashboardView, profile:renderProfileView, enrolment:renderEnrolmentView, materials:renderMaterialsView, forums:renderForumsView, quizzes:renderQuizzesView, grades:renderGradesView, quests:renderQuestsView, achievements:renderAchievementsView, leaderboards:renderLeaderboardsView, calendar:renderCalendarView, appointments:renderAppointmentsView })[section]?.();
 }
 
 function openModal(html) { document.getElementById('modal-content').innerHTML = html; document.getElementById('modal-overlay').classList.remove('hidden'); }
@@ -2043,17 +2122,25 @@ async function equipAvatarItem(cat, id) { currentUser.photoDataUrl = null; curre
 
 function renderEnrolmentView() {
   const vp = document.getElementById('viewport');
-  if (enrolmentSubView === 'table') {
-    const rows = currentUser.enrolled.map(code => { const s = state.subjects.find(x => x.code === code) || { code, title: 'USM Course', type: 'E', unit: 3 }; return `<tr class="border-t border-purple-900/40 text-center"><td class="py-3 px-3 lq-heading text-xs font-bold text-purple-800">${s.code}</td><td class="py-3 px-4 lq-heading text-xs font-semibold text-purple-700">${s.title}</td><td class="py-3 px-3 lq-heading text-xs font-bold text-purple-800">${s.type}</td><td class="py-3 px-3 lq-heading text-xs font-bold text-purple-800">${s.unit}</td></tr>`; }).join('');
-    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto"><div class="flex justify-between items-center mb-4"><button onclick="enrolmentSubView='add';renderEnrolmentView()" class="lq-heading text-sm font-bold text-purple-700 underline">Manage Subject</button><span class="text-xs font-bold text-purple-900">Enrolled: ${currentUser.enrolled.length}</span></div><div class="overflow-x-auto rounded-xl border border-purple-900/60 bg-white/45"><table class="w-full border-collapse"><thead><tr class="border-b border-purple-900/60 text-center bg-white/60 lq-heading text-xs text-purple-700"><th class="py-3 px-3">CODE</th><th class="py-3 px-4">TITLE</th><th class="py-3 px-3">TYPE</th><th class="py-3 px-3">UNIT</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="py-8 text-center text-xs font-bold text-purple-900">Click Manage Subject above to enrol!</td></tr>`}</tbody></table></div></div>`;
+  const isAdmin = currentUser.role === 'Admin';
+  if (isAdmin || enrolmentSubView === 'table') {
+    const listCodes = isAdmin ? state.subjects.map(s => s.code) : currentUser.enrolled;
+    const rows = listCodes.map(code => { const s = state.subjects.find(x => x.code === code) || { code, title: 'USM Course', type: 'E', unit: 3 }; return `<tr class="border-t border-purple-900/40 text-center"><td class="py-3 px-3 lq-heading text-xs font-bold text-purple-800">${s.code}</td><td class="py-3 px-4 lq-heading text-xs font-semibold text-purple-700">${s.title}</td><td class="py-3 px-3 lq-heading text-xs font-bold text-purple-800">${s.type}</td><td class="py-3 px-3 lq-heading text-xs font-bold text-purple-800">${s.unit}</td></tr>`; }).join('');
+    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto"><div class="flex justify-between items-center mb-4">${isAdmin ? `<span class="lq-heading text-xs font-bold text-purple-800"><i class="fa-solid fa-shield-halved mr-1"></i>Auto-Enrolled in All USM Subjects</span>` : `<button onclick="enrolmentSubView='add';renderEnrolmentView()" class="lq-heading text-sm font-bold text-purple-700 underline">Manage Subject</button>`}<span class="text-xs font-bold text-purple-900">Enrolled: ${listCodes.length}</span></div><div class="overflow-x-auto rounded-xl border border-purple-900/60 bg-white/45"><table class="w-full border-collapse"><thead><tr class="border-b border-purple-900/60 text-center bg-white/60 lq-heading text-xs text-purple-700"><th class="py-3 px-3">CODE</th><th class="py-3 px-4">TITLE</th><th class="py-3 px-3">TYPE</th><th class="py-3 px-3">UNIT</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="py-8 text-center text-xs font-bold text-purple-900">Click Manage Subject above to enrol!</td></tr>`}</tbody></table></div></div>`;
     return;
   }
   const isAdd = enrolmentSubView === 'add';
-  const filteredSubjects = isAdd
+  const enrolSchool = document.getElementById('enrol-school-filter')?.value || 'ALL';
+  const enrolSem = document.getElementById('enrol-sem-filter')?.value || 'ALL';
+  const basePool = isAdd
     ? state.subjects.filter(s => !currentUser.enrolled.includes(s.code))
     : state.subjects.filter(s => currentUser.enrolled.includes(s.code));
+  const filteredSubjects = basePool.filter(s =>
+    (enrolSchool === 'ALL' || (s.school || 'COMPUTER SCIENCES') === enrolSchool) &&
+    (enrolSem === 'ALL' || (s.semester || 'Semester I') === enrolSem)
+  );
   const listLabel = isAdd ? 'Available to Add' : 'Currently Enrolled';
-  vp.innerHTML = `<div class="lq-card-grad rounded-[36px] max-w-3xl mx-auto overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[320px]"><div class="md:col-span-9 p-8 flex flex-col justify-between border-r border-purple-900/30"><button onclick="enrolmentSubView='table';renderEnrolmentView()" class="text-slate-900 text-lg font-bold text-left"><i class="fa-solid fa-arrow-left"></i></button><div class="space-y-4"><input type="text" id="enrol-code-input" list="usm-codes" placeholder="${filteredSubjects.length ? 'Select or enter Subject Code' : (isAdd ? 'All subjects already enrolled' : 'No enrolled subjects to delete')}" class="lq-input bg-white font-bold uppercase" /><datalist id="usm-codes">${filteredSubjects.map(s => `<option value="${s.code}">${s.title}</option>`).join('')}</datalist><div class="flex justify-end"><button onclick="${isAdd ? 'enrolAddSubject()' : 'enrolDeleteSubject()'}" class="lq-heading lq-yellow-pill text-purple-900 font-extrabold px-8 py-2 rounded-full text-xs">${isAdd ? 'ADD' : 'DELETE'}</button></div></div><p class="text-[11px] text-purple-900 font-semibold text-right">${listLabel}: ${filteredSubjects.length ? filteredSubjects.map(s => s.code).join(', ') : 'None'}</p></div><div class="md:col-span-3 p-6 flex flex-col justify-center items-center space-y-4 bg-white/20"><button onclick="enrolmentSubView='add';renderEnrolmentView()" class="lq-heading text-xs font-bold underline ${isAdd ? 'text-purple-950' : 'text-purple-600'}">Add Subject</button><button onclick="enrolmentSubView='delete';renderEnrolmentView()" class="lq-heading text-xs font-bold underline ${!isAdd ? 'text-purple-950' : 'text-purple-600'}">Delete Subject</button></div></div>`;
+  vp.innerHTML = `<div class="lq-card-grad rounded-[36px] max-w-3xl mx-auto overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[320px]"><div class="md:col-span-9 p-8 flex flex-col justify-between border-r border-purple-900/30"><button onclick="enrolmentSubView='table';renderEnrolmentView()" class="text-slate-900 text-lg font-bold text-left"><i class="fa-solid fa-arrow-left"></i></button><div class="space-y-4"><div class="grid grid-cols-2 gap-2"><select id="enrol-school-filter" onchange="renderEnrolmentView()" class="lq-input bg-white text-[11px] font-bold"><option value="ALL">All Schools</option><option value="COMPUTER SCIENCES" ${enrolSchool==='COMPUTER SCIENCES'?'selected':''}>School of Computer Sciences</option><option value="MATHEMATICAL SCIENCES" ${enrolSchool==='MATHEMATICAL SCIENCES'?'selected':''}>Mathematical Sciences</option><option value="MANAGEMENT" ${enrolSchool==='MANAGEMENT'?'selected':''}>Management</option></select><select id="enrol-sem-filter" onchange="renderEnrolmentView()" class="lq-input bg-white text-[11px] font-bold"><option value="ALL">All Semesters</option><option value="Semester I" ${enrolSem==='Semester I'?'selected':''}>Semester I</option><option value="Semester II" ${enrolSem==='Semester II'?'selected':''}>Semester II</option><option value="KSCP" ${enrolSem==='KSCP'?'selected':''}>KSCP</option></select></div><input type="text" id="enrol-code-input" list="usm-codes" placeholder="${filteredSubjects.length ? 'Select or enter Subject Code' : (isAdd ? 'All subjects already enrolled' : 'No enrolled subjects to delete')}" class="lq-input bg-white font-bold uppercase" /><datalist id="usm-codes">${filteredSubjects.map(s => `<option value="${s.code}">${s.title}</option>`).join('')}</datalist><div class="flex justify-end"><button onclick="${isAdd ? 'enrolAddSubject()' : 'enrolDeleteSubject()'}" class="lq-heading lq-yellow-pill text-purple-900 font-extrabold px-8 py-2 rounded-full text-xs">${isAdd ? 'ADD' : 'DELETE'}</button></div></div><p class="text-[11px] text-purple-900 font-semibold text-right">${listLabel}: ${filteredSubjects.length ? filteredSubjects.map(s => s.code).join(', ') : 'None'}</p></div><div class="md:col-span-3 p-6 flex flex-col justify-center items-center space-y-4 bg-white/20"><button onclick="enrolmentSubView='add';renderEnrolmentView()" class="lq-heading text-xs font-bold underline ${isAdd ? 'text-purple-950' : 'text-purple-600'}">Add Subject</button><button onclick="enrolmentSubView='delete';renderEnrolmentView()" class="lq-heading text-xs font-bold underline ${!isAdd ? 'text-purple-950' : 'text-purple-600'}">Delete Subject</button></div></div>`;
 }
 async function enrolAddSubject() { const c = document.getElementById('enrol-code-input').value.trim().toUpperCase(); if (!state.subjects.some(s => s.code === c)) return alert('Invalid USM Subject Code.'); if (!currentUser.enrolled.includes(c)) { currentUser.enrolled.push(c); await saveState(); } enrolmentSubView = 'table'; renderEnrolmentView(); }
 function enrolDeleteSubject() {
@@ -2439,55 +2526,39 @@ function renderQuizzesView() {
 function openAIQuizGeneratorModal(preId = '') {
   if (currentUser.role !== 'Lecturer') return;
   const enrolled = currentUser.enrolled || [];
-  if (!enrolled.length) {
-    return alert('Please enrol in at least one subject under Subject Enrolment first.');
-  }
+  if (!enrolled.length) return alert('Please enrol in at least one subject under Subject Enrolment first.');
+  const preMat = preId ? state.materials.find(m => m.id === preId) : null;
+  const initSubj = (preMat && enrolled.includes(preMat.subject)) ? preMat.subject : enrolled[0];
+  const initTopic = preMat ? preMat.topic : 1;
 
-  const allowedMaterials = state.materials.filter(m => enrolled.includes(m.subject));
-  if (!allowedMaterials.length) {
-    return alert('No materials found for your enrolled subjects. Upload a PDF, DOCX, PPTX, or TXT file in Materials first!');
-  }
-
-  warmUpMaterialsInBackground(allowedMaterials);
   openModal(`
     <div class="space-y-4 max-w-xl mx-auto">
       <div class="flex justify-between items-center">
         <h3 class="lq-heading text-base font-bold text-purple-900"><i class="fa-solid fa-bolt text-amber-500 mr-1.5"></i>AI Exam Quiz Builder</h3>
         <span class="bg-green-100 text-green-900 text-[10px] font-bold px-2.5 py-1 rounded-full">Enrolled Subjects Only</span>
       </div>
-      <p class="text-xs text-slate-700">Generates complete, self-contained exam questions and verified answers from materials in your enrolled subjects.</p>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-purple-900">1. Choose Subject</label>
+          <select id="ai-subj-filter" onchange="filterAIMaterialList()" class="lq-input bg-white font-bold mt-1">
+            ${enrolled.map(c => `<option value="${c}" ${c === initSubj ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-purple-900">2. Choose Topic</label>
+          <select id="ai-topic-filter" onchange="filterAIMaterialList()" class="lq-input bg-white font-bold mt-1">
+            ${[1,2,3,4,5,6].map(t => `<option value="${t}" ${t == initTopic ? 'selected' : ''}>Topic ${t}</option>`).join('')}
+          </select>
+        </div>
+      </div>
       <div>
-        <label class="text-xs font-bold text-purple-900">1. Source Material</label>
-        <select id="ai-mat-id" onchange="getCleanMaterialData(state.materials.find(x=>x.id===this.value))" class="lq-input bg-white font-bold mt-1">
-          ${allowedMaterials.map(m => `<option value="${m.id}" ${m.id === preId ? 'selected' : ''}>[${m.subject} T${m.topic}] ${escapeHtml(m.title)} (${escapeHtml(m.fileName)})</option>`).join('')}
-        </select>
+        <label class="text-xs font-bold text-purple-900">3. Source Material (Filtered by Subject &amp; Topic)</label>
+        <select id="ai-mat-id" onchange="getCleanMaterialData(state.materials.find(x=>x.id===this.value))" class="lq-input bg-white font-bold mt-1"></select>
       </div>
       <div class="grid grid-cols-3 gap-2.5">
-        <div>
-          <label class="text-[11px] font-bold text-purple-900">2. Questions</label>
-          <select id="ai-q-count" class="lq-input bg-white font-bold mt-1">
-            <option value="5" selected>5 Questions</option>
-            <option value="8">8 Questions</option>
-            <option value="10">10 Questions</option>
-            <option value="15">15 Questions</option>
-          </select>
-        </div>
-        <div>
-          <label class="text-[11px] font-bold text-purple-900">3. Exam Level</label>
-          <select id="ai-q-diff" class="lq-input bg-white font-bold mt-1">
-            <option value="Mid-Semester Test">Mid-Sem Test</option>
-            <option value="University Final Exam" selected>Final Exam</option>
-            <option value="Scenario & Application">Scenario / Applied</option>
-          </select>
-        </div>
-        <div>
-          <label class="text-[11px] font-bold text-purple-900">4. Format</label>
-          <select id="ai-q-mix" class="lq-input bg-white font-bold mt-1">
-            <option value="Balanced Mix" selected>MCQ + TF + SA</option>
-            <option value="MCQ Only">MCQ Only</option>
-            <option value="MCQ and TF">MCQ + True/False</option>
-          </select>
-        </div>
+        <div><label class="text-[11px] font-bold text-purple-900">4. Questions</label><select id="ai-q-count" class="lq-input bg-white font-bold mt-1"><option value="5" selected>5 Questions</option><option value="8">8 Questions</option><option value="10">10 Questions</option><option value="15">15 Questions</option></select></div>
+        <div><label class="text-[11px] font-bold text-purple-900">5. Exam Level</label><select id="ai-q-diff" class="lq-input bg-white font-bold mt-1"><option value="Mid-Semester Test">Mid-Sem Test</option><option value="University Final Exam" selected>Final Exam</option><option value="Scenario & Application">Scenario / Applied</option></select></div>
+        <div><label class="text-[11px] font-bold text-purple-900">6. Format</label><select id="ai-q-mix" class="lq-input bg-white font-bold mt-1"><option value="Balanced Mix" selected>MCQ + TF + SA</option><option value="MCQ Only">MCQ Only</option><option value="MCQ and TF">MCQ + True/False</option></select></div>
       </div>
       <div id="ai-gen-status" class="hidden bg-purple-100 text-purple-950 p-3 rounded-2xl text-xs font-bold text-center animate-pulse">Generating verified exam questions...</div>
       <div class="flex justify-end gap-2">
@@ -2496,7 +2567,26 @@ function openAIQuizGeneratorModal(preId = '') {
       </div>
     </div>
   `);
+  filterAIMaterialList(preId);
 }
+
+function filterAIMaterialList(preId = '') {
+  const subj = document.getElementById('ai-subj-filter')?.value;
+  const topic = parseInt(document.getElementById('ai-topic-filter')?.value);
+  const sel = document.getElementById('ai-mat-id');
+  const btn = document.getElementById('ai-gen-btn');
+  if (!sel) return;
+  const matches = state.materials.filter(m => m.subject === subj && Number(m.topic) === topic);
+  if (!matches.length) {
+    sel.innerHTML = `<option value="">No materials uploaded for ${subj} Topic ${topic}</option>`;
+    if (btn) btn.disabled = true;
+    return;
+  }
+  if (btn) btn.disabled = false;
+  sel.innerHTML = matches.map(m => `<option value="${m.id}" ${m.id === preId ? 'selected' : ''}>${escapeHtml(m.title)} (${escapeHtml(m.fileName)})</option>`).join('');
+  warmUpMaterialsInBackground(matches);
+}
+
 
 async function runMaterialToQuiz() {
   if (currentUser.role !== 'Lecturer') return;
@@ -2545,7 +2635,7 @@ ${matData.prose.slice(0, 16000)}`;
     currentAISourceMaterialName = mat.fileName;
 
     navigate('quizzes');
-    renderQuizBuilderModal([...enrolled], mat.subject, mat.topic, `Exam Quiz: ${mat.title}`, Math.max(10, qCount * 2), 3);
+    renderQuizBuilderModal([...enrolled], mat.subject, mat.topic, `Exam Quiz: ${mat.title}`, '', '');
   } catch (err) {
     console.error('AI Quiz Generation Error:', err);
     alert('Failed to generate quiz: ' + (err.message || err));
@@ -2563,7 +2653,7 @@ function openCreateQuizModal(preSubj = '', preTop = 1) {
   const validSubj = enrolled.includes(preSubj) ? preSubj : enrolled[0];
   currentAISourceMaterialName = null;
   builderQuestions = [{ type: 'MCQ', prompt: '', options: ['', '', '', ''], answer: '', explanation: '' }];
-  renderQuizBuilderModal([...enrolled], validSubj, preTop, '', 10, 3);
+  renderQuizBuilderModal([...enrolled], validSubj, preTop, '', '', '');
 }
 
 function renderQuizBuilderModal(subjs, selSubj, selTop, titleVal, durVal, attVal) {
@@ -2578,7 +2668,10 @@ function renderQuizBuilderModal(subjs, selSubj, selTop, titleVal, durVal, attVal
         <input type="number" id="qb-dur" value="${durVal}" placeholder="Duration (Mins)" class="lq-input bg-white font-bold" />
         <input type="number" id="qb-att" value="${attVal}" placeholder="Max Attempts" class="lq-input bg-white font-bold" />
       </div>
-      <input type="text" id="qb-title" value="${escapeHtml(titleVal)}" placeholder="Quiz Title" class="lq-input bg-white font-bold" />
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <input type="text" id="qb-title" value="${escapeHtml(titleVal)}" placeholder="Quiz Title" class="sm:col-span-2 lq-input bg-white font-bold" />
+        <input type="date" id="qb-due" value="${new Date(Date.now() + 7*86400000).toISOString().split('T')[0]}" title="Optional Due Date" class="lq-input bg-white font-bold" />
+      </div>
       <div class="space-y-3 max-h-64 overflow-y-auto custom-scroll pr-1">
         ${builderQuestions.map((q, i) => `
           <div class="bg-white/90 p-3.5 rounded-2xl border border-purple-300 space-y-2 text-xs">
@@ -2621,6 +2714,10 @@ function reopenBuilder() {
 async function publishCreatedQuiz() {
   const title = document.getElementById('qb-title').value.trim();
   if (!title) return alert('Enter a Quiz Title.');
+  const dur = parseInt(document.getElementById('qb-dur').value);
+  const att = parseInt(document.getElementById('qb-att').value);
+  if (!dur || dur < 1) return alert('Please enter a valid Duration (in minutes).');
+  if (!att || att < 1) return alert('Please enter a valid Max Attempts number.');
   const subj = document.getElementById('qb-subj').value;
   if (!(currentUser.enrolled || []).includes(subj)) {
     return alert('You can only publish quizzes for subjects you are enrolled in.');
@@ -2631,8 +2728,9 @@ async function publishCreatedQuiz() {
     subject: subj,
     topic: top,
     title,
-    duration: parseInt(document.getElementById('qb-dur').value) || 10,
-    maxAttempts: parseInt(document.getElementById('qb-att').value) || 3,
+    duration: dur,
+    dueDateISO: document.getElementById('qb-due')?.value || '',
+    maxAttempts: att,
     rewardRM: 10,
     rewardXP: 10,
     sourceMaterialName: currentAISourceMaterialName || null,
@@ -2646,7 +2744,7 @@ async function publishCreatedQuiz() {
   quizNav = { step: 'quizzes', subject: subj, topic: top, quizObj: null, running: false, timeLeft: 0, lastReview: null };
   renderQuizzesView();
 }
-function openQuizDetail(id) { const q = state.quizzes.find(x => x.id === id); if (q) { quizNav.step = 'detail'; quizNav.quizObj = q; quizNav.running = false; quizNav.lastReview = null; renderQuizzesView(); } }
+function openQuizDetail(id) { const q = state.quizzes.find(x => x.id === id); if (q) { recordRecentItem({ type: 'quiz', id: q.id, subject: q.subject, title: q.title }); quizNav.step = 'detail'; quizNav.quizObj = q; quizNav.running = false; quizNav.lastReview = null; renderQuizzesView(); } }
 function deleteQuiz(quizId) {
   if (currentUser.role !== 'Lecturer' && currentUser.role !== 'Admin') return;
   const q = state.quizzes.find(x => x.id === quizId);
@@ -2787,4 +2885,183 @@ function removeHistoryItem(id) {
   });
 }
 
-window.addEventListener('DOMContentLoaded', initStorageEngine);
+window.addEventListener('DOMContentLoaded', () => { initDarkMode(); initStorageEngine(); });
+
+function initDarkMode() {
+  const isDark = localStorage.getItem('lq_dark_mode') === '1';
+  document.body.classList.toggle('dark-mode', isDark);
+  const btn = document.getElementById('dark-mode-btn');
+  if (btn) btn.innerHTML = isDark ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
+}
+function toggleDarkMode() {
+  const isDark = !document.body.classList.contains('dark-mode');
+  document.body.classList.toggle('dark-mode', isDark);
+  localStorage.setItem('lq_dark_mode', isDark ? '1' : '0');
+  const btn = document.getElementById('dark-mode-btn');
+  if (btn) btn.innerHTML = isDark ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
+}
+function getRecentItems() {
+  if (!currentUser) return [];
+  try { return JSON.parse(localStorage.getItem('lq_recent_' + currentUser.id) || '[]'); } catch (_) { return []; }
+}
+function recordRecentItem(item) {
+  if (!currentUser || !item?.id) return;
+  const list = getRecentItems().filter(x => !(x.type === item.type && x.id === item.id));
+  list.unshift({ ...item, visitedAt: new Date().toLocaleDateString() });
+  localStorage.setItem('lq_recent_' + currentUser.id, JSON.stringify(list.slice(0, 5)));
+}
+function openRecentItem(type, id, subject) {
+  if (type === 'quiz') {
+    const q = state.quizzes.find(x => x.id === id);
+    if (!q) return alert('This quiz is no longer available.');
+    quizNav = { step: 'detail', subject: q.subject, topic: q.topic, quizObj: q, running: false, timeLeft: 0, lastReview: null };
+    navigate('quizzes');
+  } else if (type === 'material') {
+    activeMaterialSubject = subject || null;
+    navigate('materials');
+  }
+}
+function renderDashboardView() {
+  const vp = document.getElementById('viewport'), isStudent = currentUser.role === 'Student';
+  const enrolled = currentUser.role === 'Admin' ? state.subjects.map(s => s.code) : (currentUser.enrolled || []);
+  const recent = getRecentItems(), today = new Date(); today.setHours(0,0,0,0);
+  const events = [];
+  state.appointments.filter(a => a.state === 'upcoming' && (a.studentId === currentUser.id || a.lecturerId === currentUser.id)).forEach(a => {
+    events.push({ kind: 'Consultation', subject: a.subject, title: `${a.status === 'APPROVED' ? 'Confirmed' : 'Pending'} Consultation (${isStudent ? a.lecturerName : a.studentName})`, dateISO: a.dateISO, time: a.time, diffDays: Math.round((new Date(a.dateISO + 'T00:00:00') - today) / 86400000), actionJs: "apptSubView='upcoming';navigate('appointments')", actionLabel: 'Open' });
+  });
+  state.quizzes.filter(q => enrolled.includes(q.subject)).forEach(q => {
+    if (isStudent && state.attempts.some(a => a.quizId === q.id && a.userId === currentUser.id)) return;
+    const due = q.dueDateISO || '', diffDays = due ? Math.round((new Date(due + 'T00:00:00') - today) / 86400000) : 7;
+    events.push({ kind: 'Quiz', subject: q.subject, title: `Topic ${q.topic}: ${q.title}`, dateISO: due || 'Open Anytime', time: `${q.duration} mins`, diffDays, actionJs: `openQuizDetail('${q.id}');navigate('quizzes')`, actionLabel: isStudent ? 'Attempt' : 'Inspect' });
+  });
+  let filtered = events.filter(ev => timelineDayFilter === 'overdue' ? ev.diffDays < 0 : timelineDayFilter === '7' ? (ev.diffDays >= 0 && ev.diffDays <= 7) : timelineDayFilter === '30' ? (ev.diffDays >= 0 && ev.diffDays <= 30) : true);
+  filtered.sort((a, b) => timelineSortBy === 'course' ? (a.subject.localeCompare(b.subject) || a.diffDays - b.diffDays) : (a.diffDays - b.diffDays));
+  vp.innerHTML = `<div class="space-y-6 max-w-4xl mx-auto"><div class="lq-card-grad rounded-[32px] p-6 sm:p-8">${renderUserHeaderStrip()}<div class="flex flex-wrap justify-between items-center gap-3"><div><h3 class="lq-heading text-base sm:text-lg font-extrabold text-purple-950">Hi, ${escapeHtml(currentUser.name)}!</h3><p class="text-xs text-purple-800 font-semibold mt-0.5">${enrolled.length} Enrolled Course(s) • ${filtered.length} Upcoming Item(s)</p></div><div class="flex flex-wrap gap-2">${isStudent ? `<button onclick="navigate('grades')" class="lq-heading bg-purple-800 text-yellow-300 text-[10px] font-bold px-4 py-2 rounded-full shadow-sm"><i class="fa-solid fa-chart-line mr-1"></i>My Grades</button>` : ''}<button onclick="navigate('materials')" class="lq-heading lq-yellow-pill text-purple-950 text-[10px] font-extrabold px-4 py-2 rounded-full"><i class="fa-solid fa-folder-open mr-1"></i>Materials</button></div></div></div><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-3"><div class="flex justify-between items-center"><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900"><i class="fa-solid fa-bullhorn mr-1.5"></i>Campus &amp; Course Announcements</h3>${(currentUser.role==='Admin'||currentUser.role==='Lecturer')?`<button onclick="openAnnouncementModal()" class="lq-heading lq-yellow-pill text-purple-950 text-[10px] font-extrabold px-3.5 py-1 rounded-full">+ Post</button>`:''}</div>${!(state.announcements||[]).filter(a=>a.scope==='CAMPUS'||enrolled.includes(a.scope)||currentUser.role==='Admin').length?`<p class="text-xs font-semibold text-purple-900 bg-white/60 rounded-2xl p-4 text-center">No announcements posted yet.</p>`:`<div class="flex gap-3 overflow-x-auto custom-scroll pb-2">${(state.announcements||[]).filter(a=>a.scope==='CAMPUS'||enrolled.includes(a.scope)||currentUser.role==='Admin').map(a=>`<div class="min-w-[240px] max-w-[260px] bg-white/90 rounded-2xl p-4 border border-purple-200 shadow-sm shrink-0 space-y-1"><div class="flex justify-between items-center"><span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full ${a.scope==='CAMPUS'?'bg-red-100 text-red-800':'bg-purple-200 text-purple-900'}">${escapeHtml(a.scope)}</span>${(currentUser.role==='Admin'||currentUser.id===a.authorId)?`<button onclick="deleteAnnouncement('${a.id}')" class="text-red-600 text-[10px] font-bold">✕</button>`:''}</div><h4 class="font-bold text-xs text-purple-950 pt-1">${escapeHtml(a.title)}</h4><p class="text-[11px] text-slate-700 leading-snug">${escapeHtml(a.body)}</p><p class="text-[9px] text-slate-500 pt-1">By ${escapeHtml(a.authorName)} • ${a.createdAt}</p></div>`).join('')}</div>`}</div><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-4"><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900"><i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Recently Accessed</h3>${!recent.length ? `<p class="text-xs font-semibold text-purple-900 bg-white/60 rounded-2xl p-4 text-center">Open any study guide or quiz and it will appear here for 1-click access.</p>` : `<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${recent.map(r => `<button onclick="openRecentItem('${r.type}','${r.id}','${escapeHtml(r.subject)}')" class="bg-white/85 hover:bg-white rounded-2xl p-4 text-left border border-purple-200 shadow-sm transition space-y-1"><span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full ${r.type === 'quiz' ? 'bg-amber-200 text-amber-950' : 'bg-indigo-100 text-indigo-900'}">${r.type} • ${escapeHtml(r.subject)}</span><p class="font-bold text-xs text-purple-950 line-clamp-1 pt-1">${escapeHtml(r.title)}</p><p class="text-[10px] text-slate-500">Opened ${r.visitedAt}</p></button>`).join('')}</div>`}</div><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-4"><div class="flex flex-wrap justify-between items-center gap-3"><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900"><i class="fa-solid fa-calendar-week mr-1.5"></i>Timeline</h3><div class="flex flex-wrap gap-2"><select onchange="timelineDayFilter=this.value;renderDashboardView()" class="bg-white rounded-full px-3.5 py-1.5 text-[11px] font-bold shadow-sm"><option value="all" ${timelineDayFilter==='all'?'selected':''}>All</option><option value="overdue" ${timelineDayFilter==='overdue'?'selected':''}>Overdue</option><option value="7" ${timelineDayFilter==='7'?'selected':''}>Next 7 days</option><option value="30" ${timelineDayFilter==='30'?'selected':''}>Next 30 days</option></select><select onchange="timelineSortBy=this.value;renderDashboardView()" class="bg-white rounded-full px-3.5 py-1.5 text-[11px] font-bold shadow-sm"><option value="date" ${timelineSortBy==='date'?'selected':''}>Sort by Date</option><option value="course" ${timelineSortBy==='course'?'selected':''}>Sort by Course</option></select></div></div>${!filtered.length ? `<p class="text-xs font-semibold text-purple-900 bg-white/60 rounded-2xl p-6 text-center">No upcoming activities due for this filter.</p>` : `<div class="space-y-3">${filtered.map(ev => `<div class="bg-white/90 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 shadow-sm border border-purple-200"><div><span class="text-[9px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${ev.kind==='Quiz'?'bg-amber-200 text-amber-950':'bg-purple-200 text-purple-950'}">${ev.kind} • ${escapeHtml(ev.subject)}</span>${ev.diffDays<0?`<span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-600 text-white ml-1">Overdue</span>`:''}<h4 class="font-bold text-xs sm:text-sm text-purple-950 mt-1">${escapeHtml(ev.title)}</h4><p class="text-[11px] text-slate-600">${escapeHtml(ev.dateISO)} • ${escapeHtml(ev.time)}</p></div><button onclick="${ev.actionJs}" class="lq-heading lq-yellow-pill text-purple-950 text-[10px] font-extrabold px-4 py-1.5 rounded-full">${ev.actionLabel}</button></div>`).join('')}</div>`}</div></div>`;
+}
+function renderGradesView() {
+  if (currentUser.role !== 'Student') return navigate('dashboard');
+  const vp = document.getElementById('viewport'), myAtts = state.attempts.filter(a => a.userId === currentUser.id), weak = computeWeakTopicsForUser(currentUser.id);
+  const overallAvg = myAtts.length ? Math.round(myAtts.reduce((s, a) => s + a.pct, 0) / myAtts.length) : 0;
+  const rows = (currentUser.enrolled || []).map(code => {
+    const sa = myAtts.filter(a => a.subject === code), avg = sa.length ? Math.round(sa.reduce((s, a) => s + a.pct, 0) / sa.length) : null, so = state.subjects.find(s => s.code === code);
+    return `<tr><td class="py-3 px-4 font-bold text-purple-950">${code} <span class="font-normal text-slate-600 block text-[10px]">${escapeHtml(so?.title || 'USM Course')}</span></td><td class="py-3 px-4 text-center font-bold">${sa.length}</td><td class="py-3 px-4 text-center font-extrabold">${avg===null?'—':avg+'%'}</td><td class="py-3 px-4 text-center">${avg===null?`<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">Not Attempted</span>`:`<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${avg>=60?'bg-emerald-100 text-emerald-800':'bg-red-100 text-red-800'}">${avg>=60?'Mastered':'Needs Review'}</span>`}</td><td class="py-3 px-4 text-right"><button onclick="activeMaterialSubject='${code}';navigate('materials')" class="text-[10px] font-bold text-purple-700 underline">Study Notes</button></td></tr>`;
+  }).join('');
+  vp.innerHTML = `<div class="space-y-6 max-w-4xl mx-auto"><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-5">${renderUserHeaderStrip()}<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center"><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">OVERALL AVERAGE</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${overallAvg}%</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">QUIZZES ATTEMPTED</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${myAtts.length}</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">WEAK TOPICS (&lt;60%)</p><p class="lq-heading text-2xl font-extrabold ${weak.length?'text-red-600':'text-emerald-600'} mt-1">${weak.length}</p></div></div><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900 pt-2">Subject Grades Overview</h3><div class="overflow-x-auto rounded-2xl border border-purple-200 bg-white/80"><table class="w-full text-left text-xs border-collapse"><thead><tr class="bg-purple-900 text-yellow-300 lq-heading text-[10px]"><th class="py-2.5 px-4">Subject</th><th class="py-2.5 px-4 text-center">Attempts</th><th class="py-2.5 px-4 text-center">Average %</th><th class="py-2.5 px-4 text-center">Status</th><th class="py-2.5 px-4 text-right">Action</th></tr></thead><tbody class="divide-y divide-purple-100">${rows || `<tr><td colspan="5" class="py-6 text-center font-bold text-purple-900">Enrol in subjects first.</td></tr>`}</tbody></table></div>${weak.length?`<div class="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2"><h4 class="lq-heading text-xs font-extrabold text-red-900">Recommended Revision (Below 60%)</h4><div class="flex flex-wrap gap-2">${weak.map(w=>`<button onclick="activeMaterialSubject='${w.subject}';navigate('materials')" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-3.5 py-1.5 rounded-full">${w.subject} Topic ${w.topic} (${w.avg}%)</button>`).join('')}</div></div>`:''}</div></div>`;
+}
+
+let studyCalYear = new Date().getFullYear(), studyCalMonth = new Date().getMonth();
+let chatTab = 'group', chatTarget = '';
+
+function openAnnouncementModal() {
+  const scopes = currentUser.role === 'Admin' ? ['CAMPUS', ...state.subjects.map(s => s.code)] : (currentUser.enrolled || []);
+  if (!scopes.length) return alert('Enrol in a subject first.');
+  openModal(`<form onsubmit="submitAnnouncement(event)" class="space-y-4 max-w-md mx-auto"><h3 class="lq-heading text-sm font-bold text-purple-950">Post Announcement</h3><select id="ann-scope" class="lq-input bg-white font-bold">${scopes.map(s => `<option value="${s}">${s === 'CAMPUS' ? 'Campus-Wide (All Users)' : s}</option>`).join('')}</select><input type="text" id="ann-title" required placeholder="Announcement Title" class="lq-input bg-white font-bold" /><textarea id="ann-body" rows="3" required placeholder="Message details..." class="w-full bg-white rounded-2xl p-3 text-xs font-medium border border-purple-200"></textarea><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-white text-xs font-bold">Cancel</button><button type="submit" class="lq-heading lq-yellow-pill px-6 py-2 rounded-full text-xs font-extrabold">Publish</button></div></form>`);
+}
+
+async function submitAnnouncement(e) {
+  e.preventDefault();
+  state.announcements = state.announcements || [];
+  state.announcements.unshift({ id: 'ann-' + Date.now(), scope: document.getElementById('ann-scope').value, title: document.getElementById('ann-title').value.trim(), body: document.getElementById('ann-body').value.trim(), authorId: currentUser.id, authorName: currentUser.name, createdAt: new Date().toLocaleDateString() });
+  await saveState(); closeModal(); if (currentSection === 'admin') renderAdminView(); else renderDashboardView();
+}
+
+async function deleteAnnouncement(id) {
+  state.announcements = (state.announcements || []).filter(a => a.id !== id);
+  await saveState(); if (currentSection === 'admin') renderAdminView(); else renderDashboardView();
+}
+
+function renderCalendarView() {
+  if (currentUser.role !== 'Student') return navigate(currentUser.role === 'Admin' ? 'admin' : 'dashboard');
+  const vp = document.getElementById('viewport');
+  const months = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+  const enrolled = currentUser.role === 'Admin' ? state.subjects.map(s => s.code) : (currentUser.enrolled || []);
+  const firstDay = new Date(studyCalYear, studyCalMonth, 1).getDay(), daysInM = new Date(studyCalYear, studyCalMonth + 1, 0).getDate();
+  const eventsByDate = {};
+  state.quizzes.filter(q => enrolled.includes(q.subject) && q.dueDateISO).forEach(q => {
+    (eventsByDate[q.dueDateISO] = eventsByDate[q.dueDateISO] || []).push({ label: `${q.subject} Quiz`, color: 'bg-amber-300 text-amber-950', js: `openQuizDetail('${q.id}');navigate('quizzes')` });
+  });
+  state.appointments.filter(a => a.state === 'upcoming' && a.status === 'APPROVED' && (a.studentId === currentUser.id || a.lecturerId === currentUser.id)).forEach(a => {
+    (eventsByDate[a.dateISO] = eventsByDate[a.dateISO] || []).push({ label: `${a.subject} Consult`, color: 'bg-purple-700 text-white', js: "apptSubView='upcoming';navigate('appointments')" });
+  });
+  vp.innerHTML = `<div class="lq-card-grad rounded-[32px] p-6 sm:p-8 max-w-4xl mx-auto space-y-5">${renderUserHeaderStrip()}<div class="flex justify-between items-center bg-purple-200/80 rounded-full px-5 py-2.5"><button onclick="studyCalMonth--;if(studyCalMonth<0){studyCalMonth=11;studyCalYear--;}renderCalendarView()" class="font-extrabold text-purple-950">&lt;</button><span class="lq-heading text-xs sm:text-sm font-bold text-purple-950">${months[studyCalMonth]} ${studyCalYear}</span><button onclick="studyCalMonth++;if(studyCalMonth>11){studyCalMonth=0;studyCalYear++;}renderCalendarView()" class="font-extrabold text-purple-950">&gt;</button></div><div class="grid grid-cols-7 gap-2 text-center text-[10px] lq-heading font-bold text-purple-900"><span>SUN</span><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span></div><div class="grid grid-cols-7 gap-2">${Array.from({length:firstDay},()=>`<div></div>`).join('')}${Array.from({length:daysInM},(_,i)=>{ const d=i+1, iso=`${studyCalYear}-${String(studyCalMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, evs=eventsByDate[iso]||[]; return `<div class="bg-white/85 rounded-2xl p-2 min-h-[76px] border border-purple-200 flex flex-col gap-1"><span class="text-[11px] font-extrabold text-purple-950">${d}</span>${evs.map(e=>`<button onclick="${e.js}" class="${e.color} text-[9px] font-bold px-1.5 py-0.5 rounded-lg truncate text-left">${escapeHtml(e.label)}</button>`).join('')}</div>`; }).join('')}</div></div>`;
+}
+
+function updateChatBadge() {
+  const badge = document.getElementById('chat-unread-badge');
+  if (!badge || !currentUser || currentUser.role === 'Admin') { badge?.classList.add('hidden'); return; }
+  const lastSeen = parseInt(localStorage.getItem('lq_chat_seen_' + currentUser.id) || '0');
+  const enrolled = currentUser.enrolled || [];
+  const unread = (state.messages || []).filter(m => {
+    if (m.senderId === currentUser.id) return false;
+    const ts = parseInt(String(m.id || '').replace('msg-', '')) || 0;
+    if (ts <= lastSeen) return false;
+    if (m.room.startsWith('grp_')) return enrolled.includes(m.room.slice(4));
+    if (m.room.startsWith('dm_')) return m.room.includes(currentUser.id);
+    return false;
+  }).length;
+  badge.innerText = unread;
+  badge.classList.toggle('hidden', unread === 0);
+}
+
+function toggleChatDrawer(force) {
+  if (currentUser?.role === 'Admin') force = false;
+  const el = document.getElementById('chat-drawer');
+  if (!el) return;
+  const open = typeof force === 'boolean' ? force : !el.classList.contains('chat-open');
+  el.classList.toggle('chat-open', open);
+  if (open) {
+    localStorage.setItem('lq_chat_seen_' + currentUser.id, String(Date.now()));
+    updateChatBadge();
+    renderChatDrawer();
+  }
+}
+
+function renderChatDrawer() {
+  if (!currentUser) return;
+  document.getElementById('chat-tab-group')?.classList.toggle('border-b-2', chatTab === 'group');
+  document.getElementById('chat-tab-private')?.classList.toggle('border-b-2', chatTab === 'private');
+  const searchEl = document.getElementById('chat-search-input');
+  if (searchEl) searchEl.classList.toggle('hidden', chatTab !== 'private');
+  const q = (searchEl?.value || '').trim().toLowerCase();
+  const sel = document.getElementById('chat-target-select');
+  if (!sel) return;
+  const opts = chatTab === 'group'
+    ? (currentUser.enrolled || []).map(c => ({ id: c, label: `${c} Group Chat` }))
+    : state.users
+        .filter(u => u.id !== currentUser.id && u.role !== 'Admin' && u.status === 'APPROVED' && (!q || u.name.toLowerCase().includes(q)))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(u => ({ id: u.id, label: `${u.name} (${u.role})` }));
+  if (!opts.length) { sel.innerHTML = `<option value="">No matches found</option>`; chatTarget = ''; renderChatMessages(); return; }
+  if (!opts.some(o => o.id === chatTarget)) chatTarget = opts[0].id;
+  sel.innerHTML = opts.map(o => `<option value="${o.id}" ${o.id === chatTarget ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+  renderChatMessages();
+}
+
+function renderChatMessages() {
+  const box = document.getElementById('chat-messages-box');
+  if (!box || !chatTarget) { if (box) box.innerHTML = `<p class="text-center text-slate-500 py-8">Select a conversation above.</p>`; return; }
+  const roomKey = chatTab === 'group' ? `grp_${chatTarget}` : `dm_${[currentUser.id, chatTarget].sort().join('_')}`;
+  const msgs = (state.messages || []).filter(m => m.room === roomKey);
+  box.innerHTML = !msgs.length ? `<p class="text-center text-slate-500 py-8">No messages yet. Say hi!</p>` : msgs.map(m => {
+    const mine = m.senderId === currentUser.id;
+    return `<div class="flex flex-col ${mine ? 'items-end' : 'items-start'}"><div class="max-w-[82%] rounded-2xl px-3 py-2 ${mine ? 'bg-purple-700 text-white' : 'bg-purple-100 text-purple-950'}"><p class="text-[9px] font-extrabold opacity-75">${escapeHtml(m.senderName)}${m.sentAt ? ` • ${m.sentAt}` : ''}</p><p class="text-xs leading-snug">${escapeHtml(m.text)}</p></div></div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendChatMessage(e) {
+  e.preventDefault();
+  const inp = document.getElementById('chat-input'), txt = inp?.value.trim();
+  if (!txt || !chatTarget) return;
+  const roomKey = chatTab === 'group' ? `grp_${chatTarget}` : `dm_${[currentUser.id, chatTarget].sort().join('_')}`;
+  state.messages = state.messages || [];
+  state.messages.push({ id: 'msg-' + Date.now(), room: roomKey, senderId: currentUser.id, senderName: currentUser.name, text: txt, sentAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+  inp.value = '';
+  await saveState();
+  renderChatMessages();
+}
+document.addEventListener('click', (e) => {
+  const pop = document.getElementById('notif-popover'), btn = document.getElementById('notif-bell-btn');
+  if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && !btn?.contains(e.target)) pop.classList.add('hidden');
+});
+
