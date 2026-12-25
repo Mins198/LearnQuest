@@ -187,7 +187,7 @@ async function initStorageEngine() {
           if (!me) { logout(); showAuthMsg('Your account has been deleted from the database.', 'err'); return; }
           currentUser = me; updateAdminBadge(); renderNotifications();
           if (document.getElementById('chat-drawer')?.classList.contains('chat-open')) {
-            localStorage.setItem('lq_chat_seen_' + currentUser.id, String(Date.now()));
+            markChatTabSeen(chatTab);
             renderChatMessages();
           }
           updateChatBadge();
@@ -1699,12 +1699,19 @@ function enterAppAsUser(user) {
 }
 
 function restoreUserSession() {
+  document.getElementById('session-loader')?.classList.add('hidden');
   if (currentUser) return;
   const savedId = localStorage.getItem('lq_logged_in_user_id');
-  if (!savedId) return;
+  if (!savedId) {
+    document.getElementById('auth-screen')?.classList.remove('hidden');
+    return;
+  }
   const user = state.users.find(u => u.id === savedId && u.status === 'APPROVED');
   if (user) enterAppAsUser(user);
-  else localStorage.removeItem('lq_logged_in_user_id');
+  else {
+    localStorage.removeItem('lq_logged_in_user_id');
+    document.getElementById('auth-screen')?.classList.remove('hidden');
+  }
 }
 
 function handleLogin(e) {
@@ -1752,19 +1759,53 @@ function getReadNotifKeys() {
 function getAllUserNotifications() {
   if (!currentUser) return [];
   const list = [];
+  const enrolled = currentUser.enrolled || [];
+
+  // 1. Consultation Reminders (Today/Tomorrow)
   if (currentUser.role !== 'Admin') {
     const today = new Date(), tmr = new Date(today); tmr.setDate(today.getDate() + 1);
     const tmrISO = tmr.toISOString().split('T')[0], todayISO = today.toISOString().split('T')[0];
     state.appointments.filter(a => (a.studentId === currentUser.id || a.lecturerId === currentUser.id) && a.status === 'APPROVED' && (a.dateISO === tmrISO || a.dateISO === todayISO))
       .forEach(a => list.push({ key: 'appt-rem-' + a.id, type: 'amber', icon: 'fa-bell', title: 'Consultation Reminder', text: `${a.subject} (${a.studentName} & ${a.lecturerName}) on ${a.dateISO} at ${a.time} (${a.location}).`, actionJs: "apptSubView='upcoming';toggleNotifPopover(false);navigate('appointments')", actionLabel: 'View' }));
   }
+
+  // 2. Alternative Times Offered & New Quizzes (Student)
   if (currentUser.role === 'Student') {
     state.appointments.filter(a => a.studentId === currentUser.id && a.status === 'COUNTER_OFFERED')
       .forEach(a => list.push({ key: 'appt-co-' + a.id, type: 'purple', icon: 'fa-calendar-day', title: 'Alternative Times Offered', text: `${a.lecturerName} suggested ${a.proposedSlots.length} free slot(s) for ${a.subject}.`, actionJs: "apptSubView='upcoming';toggleNotifPopover(false);navigate('appointments')", actionLabel: 'Pick Time' }));
+
+    state.quizzes.filter(q => enrolled.includes(q.subject) && !state.attempts.some(a => a.quizId === q.id && a.userId === currentUser.id))
+      .forEach(q => list.push({ key: 'qz-new-' + q.id, type: 'amber', icon: 'fa-bolt', title: `New Quiz • ${q.subject}`, text: `Topic ${q.topic}: ${q.title}${q.dueDateISO ? ` (Due ${q.dueDateISO})` : ''}`, actionJs: `toggleNotifPopover(false);openQuizDetail('${q.id}');navigate('quizzes')`, actionLabel: 'Attempt' }));
   }
+
+  // 3. New Pending Consultation Requests (Lecturer)
+  if (currentUser.role === 'Lecturer') {
+    state.appointments.filter(a => a.lecturerId === currentUser.id && a.state === 'upcoming' && a.status === 'PENDING')
+      .forEach(a => list.push({ key: 'appt-pend-' + a.id, type: 'purple', icon: 'fa-calendar-plus', title: 'New Consultation Request', text: `${a.studentName} requested ${a.subject} on ${a.dateISO} (${a.time}).`, actionJs: "apptSubView='upcoming';toggleNotifPopover(false);navigate('appointments')", actionLabel: 'Review' }));
+  }
+
+  // 4. New Campus or Course Announcements (Student & Lecturer)
+  if (currentUser.role !== 'Admin') {
+    (state.announcements || []).filter(a => a.authorId !== currentUser.id && (a.scope === 'CAMPUS' || enrolled.includes(a.scope)))
+      .slice(0, 5)
+      .forEach(a => list.push({ key: 'ann-' + a.id, type: 'purple', icon: 'fa-bullhorn', title: `Announcement • ${a.scope}`, text: `${a.title}: ${a.body}`, actionJs: "toggleNotifPopover(false);navigate('dashboard')", actionLabel: 'Open' }));
+  }
+
+  // 5. Pending Lecturers & Reported Content (Admin)
+  if (currentUser.role === 'Admin') {
+    state.users.filter(u => u.role === 'Lecturer' && u.status === 'PENDING')
+      .forEach(l => list.push({ key: 'adm-lect-' + l.id, type: 'amber', icon: 'fa-user-clock', title: 'Pending Lecturer Verification', text: `${l.name} (${l.matric}) is awaiting approval.`, actionJs: "toggleNotifPopover(false);navigate('admin')", actionLabel: 'Review' }));
+    state.forums.filter(f => f.reported)
+      .forEach(f => list.push({ key: 'adm-frep-' + f.id, type: 'red', icon: 'fa-flag', title: 'Reported Forum Post', text: `${f.subject}: "${f.title}" (${f.reportReason || 'Flagged'})`, actionJs: "toggleNotifPopover(false);navigate('admin')", actionLabel: 'Moderate' }));
+    state.materials.filter(m => m.reported)
+      .forEach(m => list.push({ key: 'adm-mrep-' + m.id, type: 'red', icon: 'fa-flag', title: 'Reported Study Material', text: `${m.subject}: "${m.title}" (${m.reportReason || 'Flagged'})`, actionJs: "toggleNotifPopover(false);navigate('admin')", actionLabel: 'Moderate' }));
+  }
+
+  // 6. Admin Warnings
   (currentUser.warnings || []).forEach((w, idx) => list.push({ key: 'warn-' + idx + '-' + w.slice(0, 16), type: 'red', icon: 'fa-circle-exclamation', title: 'Admin Notice', text: w, dismissIdx: idx }));
   return list;
 }
+
 function toggleNotifPopover(force) {
   const pop = document.getElementById('notif-popover');
   if (!pop) return;
@@ -2744,7 +2785,7 @@ async function publishCreatedQuiz() {
   quizNav = { step: 'quizzes', subject: subj, topic: top, quizObj: null, running: false, timeLeft: 0, lastReview: null };
   renderQuizzesView();
 }
-function openQuizDetail(id) { const q = state.quizzes.find(x => x.id === id); if (q) { recordRecentItem({ type: 'quiz', id: q.id, subject: q.subject, title: q.title }); quizNav.step = 'detail'; quizNav.quizObj = q; quizNav.running = false; quizNav.lastReview = null; renderQuizzesView(); } }
+function openQuizDetail(id) { const q = state.quizzes.find(x => x.id === id); if (q) { recordRecentItem({ type: 'quiz', id: q.id, subject: q.subject, title: q.title }); quizNav = { step: 'detail', subject: q.subject, topic: q.topic, quizObj: q, running: false, timeLeft: 0, lastReview: null }; renderQuizzesView(); } }
 function deleteQuiz(quizId) {
   if (currentUser.role !== 'Lecturer' && currentUser.role !== 'Admin') return;
   const q = state.quizzes.find(x => x.id === quizId);
@@ -2986,21 +3027,38 @@ function renderCalendarView() {
   vp.innerHTML = `<div class="lq-card-grad rounded-[32px] p-6 sm:p-8 max-w-4xl mx-auto space-y-5">${renderUserHeaderStrip()}<div class="flex justify-between items-center bg-purple-200/80 rounded-full px-5 py-2.5"><button onclick="studyCalMonth--;if(studyCalMonth<0){studyCalMonth=11;studyCalYear--;}renderCalendarView()" class="font-extrabold text-purple-950">&lt;</button><span class="lq-heading text-xs sm:text-sm font-bold text-purple-950">${months[studyCalMonth]} ${studyCalYear}</span><button onclick="studyCalMonth++;if(studyCalMonth>11){studyCalMonth=0;studyCalYear++;}renderCalendarView()" class="font-extrabold text-purple-950">&gt;</button></div><div class="grid grid-cols-7 gap-2 text-center text-[10px] lq-heading font-bold text-purple-900"><span>SUN</span><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span></div><div class="grid grid-cols-7 gap-2">${Array.from({length:firstDay},()=>`<div></div>`).join('')}${Array.from({length:daysInM},(_,i)=>{ const d=i+1, iso=`${studyCalYear}-${String(studyCalMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, evs=eventsByDate[iso]||[]; return `<div class="bg-white/85 rounded-2xl p-2 min-h-[76px] border border-purple-200 flex flex-col gap-1"><span class="text-[11px] font-extrabold text-purple-950">${d}</span>${evs.map(e=>`<button onclick="${e.js}" class="${e.color} text-[9px] font-bold px-1.5 py-0.5 rounded-lg truncate text-left">${escapeHtml(e.label)}</button>`).join('')}</div>`; }).join('')}</div></div>`;
 }
 
+function markChatTabSeen(tab) {
+  if (!currentUser || currentUser.role === 'Admin') return;
+  localStorage.setItem(`lq_chat_seen_${tab}_${currentUser.id}`, String(Date.now()));
+  updateChatBadge();
+}
+
 function updateChatBadge() {
-  const badge = document.getElementById('chat-unread-badge');
-  if (!badge || !currentUser || currentUser.role === 'Admin') { badge?.classList.add('hidden'); return; }
-  const lastSeen = parseInt(localStorage.getItem('lq_chat_seen_' + currentUser.id) || '0');
+  const mainBadge = document.getElementById('chat-unread-badge');
+  const grpBadge = document.getElementById('chat-group-badge');
+  const prvBadge = document.getElementById('chat-private-badge');
+  if (!currentUser || currentUser.role === 'Admin') {
+    mainBadge?.classList.add('hidden');
+    grpBadge?.classList.add('hidden');
+    prvBadge?.classList.add('hidden');
+    return;
+  }
+  const seenGrp = parseInt(localStorage.getItem('lq_chat_seen_group_' + currentUser.id) || '0');
+  const seenPrv = parseInt(localStorage.getItem('lq_chat_seen_private_' + currentUser.id) || '0');
   const enrolled = currentUser.enrolled || [];
-  const unread = (state.messages || []).filter(m => {
-    if (m.senderId === currentUser.id) return false;
+  let grpUnread = 0, prvUnread = 0;
+
+  (state.messages || []).forEach(m => {
+    if (m.senderId === currentUser.id) return;
     const ts = parseInt(String(m.id || '').replace('msg-', '')) || 0;
-    if (ts <= lastSeen) return false;
-    if (m.room.startsWith('grp_')) return enrolled.includes(m.room.slice(4));
-    if (m.room.startsWith('dm_')) return m.room.includes(currentUser.id);
-    return false;
-  }).length;
-  badge.innerText = unread;
-  badge.classList.toggle('hidden', unread === 0);
+    if (m.room.startsWith('grp_') && enrolled.includes(m.room.slice(4)) && ts > seenGrp) grpUnread++;
+    else if (m.room.startsWith('dm_') && m.room.slice(3).split('_').includes(currentUser.id) && ts > seenPrv) prvUnread++;
+  });
+
+  const total = grpUnread + prvUnread;
+  if (mainBadge) { mainBadge.innerText = total; mainBadge.classList.toggle('hidden', total === 0); }
+  if (grpBadge) { grpBadge.innerText = grpUnread; grpBadge.classList.toggle('hidden', grpUnread === 0); }
+  if (prvBadge) { prvBadge.innerText = prvUnread; prvBadge.classList.toggle('hidden', prvUnread === 0); }
 }
 
 function toggleChatDrawer(force) {
@@ -3010,8 +3068,7 @@ function toggleChatDrawer(force) {
   const open = typeof force === 'boolean' ? force : !el.classList.contains('chat-open');
   el.classList.toggle('chat-open', open);
   if (open) {
-    localStorage.setItem('lq_chat_seen_' + currentUser.id, String(Date.now()));
-    updateChatBadge();
+    markChatTabSeen(chatTab);
     renderChatDrawer();
   }
 }
@@ -3044,7 +3101,7 @@ function renderChatMessages() {
   const msgs = (state.messages || []).filter(m => m.room === roomKey);
   box.innerHTML = !msgs.length ? `<p class="text-center text-slate-500 py-8">No messages yet. Say hi!</p>` : msgs.map(m => {
     const mine = m.senderId === currentUser.id;
-    return `<div class="flex flex-col ${mine ? 'items-end' : 'items-start'}"><div class="max-w-[82%] rounded-2xl px-3 py-2 ${mine ? 'bg-purple-700 text-white' : 'bg-purple-100 text-purple-950'}"><p class="text-[9px] font-extrabold opacity-75">${escapeHtml(m.senderName)}${m.sentAt ? ` • ${m.sentAt}` : ''}</p><p class="text-xs leading-snug">${escapeHtml(m.text)}</p></div></div>`;
+    return `<div class="flex flex-col ${mine ? 'items-end' : 'items-start'}"><div class="max-w-[82%] rounded-2xl px-3 py-2 ${mine ? 'bg-purple-700 text-white' : 'bg-purple-100 text-purple-950'}"><div class="flex items-center justify-between gap-2"><p class="text-[9px] font-extrabold opacity-75">${escapeHtml(m.senderName)}${m.sentAt ? ` • ${m.sentAt}` : ''}</p>${mine ? `<button onclick="deleteChatMessage('${m.id}')" class="text-[10px] text-white/75 hover:text-yellow-300 transition" title="Delete message"><i class="fa-solid fa-trash-can"></i></button>` : ''}</div><p class="text-xs leading-snug mt-0.5">${escapeHtml(m.text)}</p></div></div>`;
   }).join('');
   box.scrollTop = box.scrollHeight;
 }
@@ -3059,6 +3116,14 @@ async function sendChatMessage(e) {
   inp.value = '';
   await saveState();
   renderChatMessages();
+}
+async function deleteChatMessage(msgId) {
+  const msg = (state.messages || []).find(m => m.id === msgId);
+  if (!msg || msg.senderId !== currentUser.id) return;
+  state.messages = state.messages.filter(m => m.id !== msgId);
+  await saveState();
+  renderChatMessages();
+  updateChatBadge();
 }
 document.addEventListener('click', (e) => {
   const pop = document.getElementById('notif-popover'), btn = document.getElementById('notif-bell-btn');

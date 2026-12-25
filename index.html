@@ -15,10 +15,16 @@
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col lq-main-bg">
+
+  <!-- 0. SESSION LOADER (Prevents Login Flash on Refresh) -->
+  <div id="session-loader" class="min-h-screen flex-1 w-full flex flex-col items-center justify-center lq-main-bg">
+    <h1 class="lq-heading text-4xl font-extrabold text-purple-950 tracking-wider animate-pulse">LearnQuest</h1>
+    <p class="text-xs font-semibold uppercase tracking-widest text-purple-800 mt-2">Loading workspace...</p>
+  </div>
 
   <!-- 1. AUTHENTICATION SCREEN -->
-  <div id="auth-screen" class="min-h-screen flex-1 w-full grid grid-cols-1 lg:grid-cols-2 lq-main-bg">
+  <div id="auth-screen" class="hidden min-h-screen flex-1 w-full grid grid-cols-1 lg:grid-cols-2 lq-main-bg">
     <div class="flex flex-col justify-center items-center px-6 sm:px-12 py-10 border-r border-purple-900/20">
       <div class="w-full max-w-md space-y-6">
         <div class="text-center mb-4">
@@ -191,8 +197,8 @@
       <button onclick="toggleChatDrawer(false)" class="text-white/90 hover:text-yellow-300 font-bold text-base">✕</button>
     </div>
     <div class="flex border-b border-purple-200 text-[11px] font-extrabold lq-heading">
-      <button onclick="chatTab='group';renderChatDrawer()" id="chat-tab-group" class="flex-1 py-2.5 text-purple-900 border-b-2 border-purple-700">Course Group</button>
-      <button onclick="chatTab='private';renderChatDrawer()" id="chat-tab-private" class="flex-1 py-2.5 text-slate-500">Private</button>
+      <button onclick="chatTab='group';markChatTabSeen('group');renderChatDrawer()" id="chat-tab-group" class="flex-1 py-2.5 text-purple-900 border-b-2 border-purple-700 flex items-center justify-center gap-1.5">Course Group <span id="chat-group-badge" class="hidden bg-red-500 text-white text-[9px] font-extrabold min-w-[16px] h-[16px] px-1 rounded-full inline-flex items-center justify-center">0</span></button>
+      <button onclick="chatTab='private';markChatTabSeen('private');renderChatDrawer()" id="chat-tab-private" class="flex-1 py-2.5 text-slate-500 flex items-center justify-center gap-1.5">Private <span id="chat-private-badge" class="hidden bg-red-500 text-white text-[9px] font-extrabold min-w-[16px] h-[16px] px-1 rounded-full inline-flex items-center justify-center">0</span></button>
     </div>
     <div class="p-3 border-b border-purple-100">
       <input type="text" id="chat-search-input" oninput="renderChatDrawer()" placeholder="Search name..." class="hidden lq-input bg-white text-xs mb-2" />
