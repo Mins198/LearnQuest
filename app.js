@@ -144,7 +144,7 @@ let fsDb = null, isCloud = false, idbFallback = null;
 let currentUser = null, currentSection = 'profile', quizTimerInterval = null;
 let stagedMaterialFile = null, stagedForumFile = null, stagedProfilePhotoDataUrl = null, stagedProfilePhotoName = null;
 let profileSubView = 'main', shopMode = 'Buy', shopCategory = 'Clothes', enrolmentSubView = 'table';
-let activeMaterialSubject = null, questTab = 'Main Quest', leaderboardMode = 'Top Scorers', apptSubView = 'upcoming';
+let activeMaterialSubject = null, activeMaterialTopic = null, activeMaterialCategory = 'ALL', questTab = 'Main Quest', leaderboardMode = 'Top Scorers', apptSubView = 'upcoming';
 let quizNav = { step: 'subjects', subject: null, topic: 1, quizObj: null, running: false, timeLeft: 0, lastReview: null };
 let calYear = new Date().getFullYear(), calMonth = new Date().getMonth(), selectedDateISO = new Date().toISOString().split('T')[0];
 let avatarPreviewTryOn = null, builderQuestions = [], currentAISourceMaterialName = null, tempCounterSlots = [];
@@ -2060,7 +2060,7 @@ function renderProfileView() {
           <div class="space-y-2.5 text-center">
             ${!isStudent ? `<p class="text-xs font-semibold text-purple-900">${currentUser.role === 'Lecturer' ? 'Upload course files in Materials, generate verified Exam Quizzes in Quizzes, and manage consultations in Appointments.' : 'Verify Lecturer registrations, delete user accounts, and moderate content in Management.'}</p>`
               : (attCnt === 0 ? `<p class="text-xs font-semibold text-purple-900">Enrol in subjects and attempt quizzes. Topics scoring below 60% will appear here automatically.</p>`
-              : (weak.length ? weak.map(w => `<div><button onclick="activeMaterialSubject='${w.subject}';navigate('materials')" class="lq-heading text-xs font-bold text-purple-700 underline">${w.subject} Topic ${w.topic} (${w.avg}% Avg - Study Materials)</button></div>`).join('')
+              : (weak.length ? weak.map(w => `<div><button onclick="activeMaterialSubject='${w.subject}';activeMaterialTopic=${w.topic};activeMaterialCategory='ALL';navigate('materials')" class="lq-heading text-xs font-bold text-purple-700 underline">${w.subject} Topic ${w.topic} (${w.avg}% Avg - Study Materials)</button></div>`).join('')
               : `<p class="text-xs font-bold text-green-800">All attempted quiz topics are at 60% mastery or above!</p>`))}
           </div>
         </div>
@@ -2212,28 +2212,125 @@ function renderMaterialsView() {
   const rawQ = searchEl ? searchEl.value : '';
   const q = rawQ.toLowerCase();
   const codes = (currentUser.role === 'Admin' ? state.subjects.map(s => s.code) : currentUser.enrolled).filter(c => c.toLowerCase().includes(q));
+
+  // STEP 1: Subject Cards
   if (!activeMaterialSubject) {
-    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto min-h-[420px]"><div class="flex flex-wrap justify-between items-center gap-4 mb-8"><button onclick="openUploadMaterialModal()" class="lq-heading text-xs sm:text-sm font-bold text-purple-800 underline"><i class="fa-solid fa-upload mr-1.5"></i>Upload</button><input type="text" id="mat-search" oninput="renderMaterialsView()" value="${escapeHtml(rawQ)}" placeholder="Search.." class="bg-white rounded-full px-5 py-2 text-xs font-bold w-64 shadow" /></div>${!codes.length ? `<p class="text-center py-14 text-xs font-bold text-purple-950">Enrol in subjects first under Subject Enrolment.</p>` : `<div class="grid grid-cols-1 sm:grid-cols-3 gap-6">${codes.map(c => `<button onclick="activeMaterialSubject='${c}';renderMaterialsView()" class="lq-subject-btn rounded-3xl h-32 flex flex-col items-center justify-center"><span class="lq-heading text-base font-bold text-purple-800 underline">${c}</span><span class="text-[11px] font-bold text-purple-900">${state.materials.filter(m => m.subject === c).length} file(s)</span></button>`).join('')}</div>`}</div>`;
+    vp.innerHTML = `
+      <div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto min-h-[420px]">
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-8">
+          <button onclick="openUploadMaterialModal()" class="lq-heading text-xs sm:text-sm font-bold text-purple-800 underline"><i class="fa-solid fa-upload mr-1.5"></i>Upload</button>
+          <input type="text" id="mat-search" oninput="renderMaterialsView()" value="${escapeHtml(rawQ)}" placeholder="Search.." class="bg-white rounded-full px-5 py-2 text-xs font-bold w-64 shadow" />
+        </div>
+        ${!codes.length
+          ? `<p class="text-center py-14 text-xs font-bold text-purple-950">Enrol in subjects first under Subject Enrolment.</p>`
+          : `<div class="grid grid-cols-1 sm:grid-cols-3 gap-6">${codes.map(c => `
+              <button onclick="activeMaterialSubject='${c}';activeMaterialTopic=null;activeMaterialCategory='ALL';renderMaterialsView()" class="lq-subject-btn rounded-3xl h-32 flex flex-col items-center justify-center">
+                <span class="lq-heading text-base font-bold text-purple-800 underline">${c}</span>
+                <span class="text-[11px] font-bold text-purple-900">${state.materials.filter(m => m.subject === c).length} file(s)</span>
+              </button>`).join('')}</div>`}
+      </div>`;
     if (wasSearchFocused) {
       const el = document.getElementById('mat-search');
       if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
     }
     return;
   }
-  const files = state.materials.filter(m => m.subject === activeMaterialSubject && (m.title.toLowerCase().includes(q) || m.fileName.toLowerCase().includes(q)));
+
+  // STEP 2: Topic Folders (TOPIC 1 to TOPIC 6, matching Quizzes layout)
+  if (!activeMaterialTopic) {
+    vp.innerHTML = `
+      <div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto min-h-[420px]">
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+          <button onclick="activeMaterialSubject=null;activeMaterialTopic=null;renderMaterialsView()" class="lq-heading text-sm font-bold text-purple-900"><i class="fa-solid fa-arrow-left mr-2"></i>${activeMaterialSubject} Topics</button>
+          <button onclick="openUploadMaterialModal('${activeMaterialSubject}', 1)" class="lq-heading lq-yellow-pill px-5 py-2 rounded-full text-xs font-extrabold text-purple-950">+ Upload File</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-6">
+          ${[1, 2, 3, 4, 5, 6].map(t => `
+            <button onclick="activeMaterialTopic=${t};activeMaterialCategory='ALL';renderMaterialsView()" class="lq-subject-btn rounded-3xl h-28 flex flex-col items-center justify-center">
+              <span class="lq-heading text-sm font-bold text-purple-800 underline"><i class="fa-solid fa-folder mr-1.5"></i>TOPIC ${t}</span>
+              <span class="text-[10px] font-bold text-purple-900 mt-1">${state.materials.filter(m => m.subject === activeMaterialSubject && Number(m.topic) === t).length} file(s)</span>
+            </button>`).join('')}
+        </div>
+      </div>`;
+    return;
+  }
+
+  // STEP 3: Inside Selected Topic Folder + Category Filter Buttons
+  const filterTabs = [
+    { id: 'ALL', label: 'All' },
+    { id: 'Lecture Note', label: 'Lecture Note' },
+    { id: 'Past Year Paper', label: 'Past Year Paper' },
+    { id: 'Tutorial', label: 'Tutorial' },
+    { id: 'Student Shared Note', label: 'Student Note' }
+  ];
+
+  const files = state.materials.filter(m => {
+    if (m.subject !== activeMaterialSubject || Number(m.topic) !== Number(activeMaterialTopic)) return false;
+    if (activeMaterialCategory !== 'ALL') {
+      if (activeMaterialCategory === 'Tutorial') {
+        if (m.category !== 'Tutorial' && m.category !== 'Tutorial Summary') return false;
+      } else if (m.category !== activeMaterialCategory) {
+        return false;
+      }
+    }
+    return !q || m.title.toLowerCase().includes(q) || m.fileName.toLowerCase().includes(q);
+  });
+
   warmUpMaterialsInBackground(files);
-  vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto min-h-[420px]"><div class="flex flex-wrap justify-between items-center gap-4 mb-6"><button onclick="activeMaterialSubject=null;renderMaterialsView()" class="lq-heading text-sm font-bold text-purple-900"><i class="fa-solid fa-arrow-left mr-2"></i>${activeMaterialSubject} Repository</button><div class="flex flex-wrap items-center gap-2"><input type="text" id="mat-search" oninput="renderMaterialsView()" value="${escapeHtml(rawQ)}" placeholder="Search files.." class="bg-white rounded-full px-4 py-2 text-xs font-bold w-48 shadow" /><button onclick="openUploadMaterialModal('${activeMaterialSubject}')" class="lq-heading lq-yellow-pill px-5 py-2 rounded-full text-xs font-extrabold text-purple-950">+ Upload File</button></div></div><div class="space-y-3 max-h-96 overflow-y-auto custom-scroll pr-1">${!files.length ? `<p class="text-center text-xs font-bold text-purple-900 py-12 bg-white/50 rounded-3xl">No files uploaded yet.</p>` : files.map(m => `<div class="bg-white/90 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 shadow-sm"><div><span class="text-[10px] font-bold uppercase bg-purple-200 text-purple-900 px-2.5 py-0.5 rounded-full">${escapeHtml(m.category)} • Topic ${m.topic}</span><h4 class="font-bold text-sm text-purple-950 mt-1"><i class="fa-solid fa-file-lines text-purple-700 mr-1.5"></i>${escapeHtml(m.title)}</h4><p class="text-[11px] text-slate-600">${escapeHtml(m.fileName)} (${(m.fileSize / 1024).toFixed(1)} KB) • By ${escapeHtml(m.uploaderName)}</p></div><div class="flex flex-wrap gap-2"><button onclick="summarizeMaterialForStudent('${m.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-extrabold px-3.5 py-1.5 rounded-full shadow-sm"><i class="fa-solid fa-book-open-reader mr-1"></i>Final Exam Guide</button>${currentUser.role === 'Lecturer' ? `<button onclick="openAIQuizGeneratorModal('${m.id}')" class="bg-amber-300 hover:bg-amber-400 text-purple-950 text-[10px] font-extrabold px-3 py-1.5 rounded-full">AI to Quiz</button>` : ''}<button onclick="previewUploadedFile('${m.fileId}','${escapeHtml(m.fileName)}','${m.mimeType}')" class="bg-purple-100 text-purple-900 text-[11px] font-bold px-3.5 py-1.5 rounded-full">View</button><button onclick="downloadUploadedFile('${m.fileId}','${escapeHtml(m.fileName)}')" class="lq-heading bg-purple-700 text-white text-[10px] font-bold px-4 py-1.5 rounded-full">Download</button>${(currentUser.role !== 'Admin' && currentUser.id !== m.uploaderId) ? `<button onclick="flagMaterial('${m.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 text-[10px] font-bold px-3 py-1.5 rounded-full" title="Report Material"><i class="fa-solid fa-flag mr-1"></i>Report</button>` : ''}${(currentUser.role === 'Admin' || currentUser.id === m.uploaderId) ? `<button onclick="removeMaterial('${m.id}')" class="bg-red-600 text-white text-[10px] font-bold px-3 py-1.5 rounded-full">Delete</button>` : ''}</div></div>`).join('')}</div></div>`;
+
+  vp.innerHTML = `
+    <div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto min-h-[420px]">
+      <div class="flex flex-wrap justify-between items-center gap-4 mb-4">
+        <button onclick="activeMaterialTopic=null;activeMaterialCategory='ALL';renderMaterialsView()" class="lq-heading text-sm font-bold text-purple-900">
+          <i class="fa-solid fa-arrow-left mr-2"></i>${activeMaterialSubject} : TOPIC ${activeMaterialTopic}
+        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="text" id="mat-search" oninput="renderMaterialsView()" value="${escapeHtml(rawQ)}" placeholder="Search files.." class="bg-white rounded-full px-4 py-2 text-xs font-bold w-48 shadow" />
+          <button onclick="openUploadMaterialModal('${activeMaterialSubject}', ${activeMaterialTopic})" class="lq-heading lq-yellow-pill px-5 py-2 rounded-full text-xs font-extrabold text-purple-950">+ Upload File</button>
+        </div>
+      </div>
+
+      <!-- Category Filter Buttons -->
+      <div class="flex flex-wrap items-center gap-2 mb-5">
+        ${filterTabs.map(tab => `
+          <button onclick="activeMaterialCategory='${tab.id}';renderMaterialsView()" class="lq-heading text-[10px] font-extrabold px-4 py-1.5 rounded-full transition shadow-sm ${activeMaterialCategory === tab.id ? 'bg-purple-800 text-yellow-300' : 'bg-white/85 text-purple-950 hover:bg-purple-100'}">
+            ${tab.label}
+          </button>`).join('')}
+      </div>
+
+      <div class="space-y-3 max-h-96 overflow-y-auto custom-scroll pr-1">
+        ${!files.length
+          ? `<p class="text-center text-xs font-bold text-purple-900 py-12 bg-white/50 rounded-3xl">No ${activeMaterialCategory === 'ALL' ? '' : activeMaterialCategory + ' '}files found in Topic ${activeMaterialTopic}.</p>`
+          : files.map(m => `
+            <div class="bg-white/90 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 shadow-sm">
+              <div>
+                <span class="text-[10px] font-bold uppercase bg-purple-200 text-purple-900 px-2.5 py-0.5 rounded-full">${escapeHtml(m.category)} • Topic ${m.topic}</span>
+                <h4 class="font-bold text-sm text-purple-950 mt-1"><i class="fa-solid fa-file-lines text-purple-700 mr-1.5"></i>${escapeHtml(m.title)}</h4>
+                <p class="text-[11px] text-slate-600">${escapeHtml(m.fileName)} (${(m.fileSize / 1024).toFixed(1)} KB) • By ${escapeHtml(m.uploaderName)}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="summarizeMaterialForStudent('${m.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-extrabold px-3.5 py-1.5 rounded-full shadow-sm"><i class="fa-solid fa-book-open-reader mr-1"></i>Final Exam Guide</button>
+                ${currentUser.role === 'Lecturer' ? `<button onclick="openAIQuizGeneratorModal('${m.id}')" class="bg-amber-300 hover:bg-amber-400 text-purple-950 text-[10px] font-extrabold px-3.5 py-1.5 rounded-full">AI to Quiz</button>` : ''}
+                <button onclick="previewUploadedFile('${m.fileId}','${escapeHtml(m.fileName)}','${m.mimeType}')" class="bg-purple-100 text-purple-900 text-[11px] font-bold px-3.5 py-1.5 rounded-full">View</button>
+                <button onclick="downloadUploadedFile('${m.fileId}','${escapeHtml(m.fileName)}')" class="lq-heading bg-purple-700 text-white text-[10px] font-bold px-4 py-1.5 rounded-full">Download</button>
+                ${(currentUser.role !== 'Admin' && currentUser.id !== m.uploaderId) ? `<button onclick="flagMaterial('${m.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 text-[10px] font-bold px-3 py-1.5 rounded-full" title="Report Material"><i class="fa-solid fa-flag mr-1"></i>Report</button>` : ''}
+                ${(currentUser.role === 'Admin' || currentUser.id === m.uploaderId) ? `<button onclick="removeMaterial('${m.id}')" class="bg-red-600 text-white text-[10px] font-bold px-3 py-1.5 rounded-full">Delete</button>` : ''}
+              </div>
+            </div>`).join('')}
+      </div>
+    </div>`;
+
   if (wasSearchFocused) {
     const el = document.getElementById('mat-search');
     if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
   }
 }
 
-function openUploadMaterialModal(pre = '') {
+function openUploadMaterialModal(pre = '', preTop = 1) {
   const opts = currentUser.role === 'Admin' ? state.subjects.map(s => s.code) : currentUser.enrolled;
   if (!opts.length) return alert('Enrol in a subject first.');
   stagedMaterialFile = null;
-  openModal(`<form onsubmit="submitMaterialUpload(event)" class="space-y-4 max-w-xl mx-auto"><h3 class="lq-heading text-base font-bold text-purple-900">Upload Material</h3><div class="grid grid-cols-2 gap-3"><select id="up-mat-subj" class="lq-input bg-white font-bold">${opts.map(c => `<option value="${c}" ${c === pre ? 'selected' : ''}>${c}</option>`).join('')}</select><select id="up-mat-topic" class="lq-input bg-white font-bold">${[1,2,3,4,5,6].map(t => `<option value="${t}">Topic ${t}</option>`).join('')}</select></div><select id="up-mat-cat" class="lq-input bg-white font-bold">${currentUser.role === 'Lecturer' ? `<option>Lecture Note</option><option>Past Year Paper</option><option>Tutorial</option>` : `<option>Student Shared Note</option><option>Tutorial Summary</option>`}</select><input type="text" id="up-mat-title" required placeholder="Material Title" class="lq-input bg-white font-bold" /><div><input type="file" id="up-mat-file" onchange="onStageMaterialFile(event)" class="w-full bg-white rounded-2xl p-2.5 text-xs border border-purple-300" /><div id="staged-mat-preview" class="hidden mt-2 bg-amber-50 border border-amber-300 rounded-2xl p-3 flex justify-between items-center"><span id="staged-mat-name" class="text-xs font-bold text-amber-950 truncate"></span><button type="button" onclick="clearStagedMaterialFile()" class="bg-red-600 text-white text-[10px] font-bold px-3 py-1 rounded-full shrink-0">Cancel Selected File</button></div></div><div id="mat-upload-progress" class="hidden text-xs font-bold text-purple-900 text-center">Uploading &amp; indexing file...</div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-5 py-2 rounded-full bg-white text-xs font-bold">Cancel</button><button type="submit" id="mat-upload-btn" class="lq-heading lq-yellow-pill px-6 py-2 rounded-full text-xs font-extrabold">Upload File</button></div></form>`);
+  openModal(`<form onsubmit="submitMaterialUpload(event)" class="space-y-4 max-w-xl mx-auto"><h3 class="lq-heading text-base font-bold text-purple-900">Upload Material</h3><div class="grid grid-cols-2 gap-3"><select id="up-mat-subj" class="lq-input bg-white font-bold">${opts.map(c => `<option value="${c}" ${c === pre ? 'selected' : ''}>${c}</option>`).join('')}</select><select id="up-mat-topic" class="lq-input bg-white font-bold">${[1,2,3,4,5,6].map(t => `<option value="${t}" ${Number(t) === Number(preTop) ? 'selected' : ''}>Topic ${t}</option>`).join('')}</select></div><select id="up-mat-cat" class="lq-input bg-white font-bold">${currentUser.role === 'Lecturer' ? `<option>Lecture Note</option><option>Past Year Paper</option><option>Tutorial</option>` : `<option>Student Shared Note</option><option>Tutorial Summary</option>`}</select><input type="text" id="up-mat-title" required placeholder="Material Title" class="lq-input bg-white font-bold" /><div><input type="file" id="up-mat-file" onchange="onStageMaterialFile(event)" class="w-full bg-white rounded-2xl p-2.5 text-xs border border-purple-300" /><div id="staged-mat-preview" class="hidden mt-2 bg-amber-50 border border-amber-300 rounded-2xl p-3 flex justify-between items-center"><span id="staged-mat-name" class="text-xs font-bold text-amber-950 truncate"></span><button type="button" onclick="clearStagedMaterialFile()" class="bg-red-600 text-white text-[10px] font-bold px-3 py-1 rounded-full shrink-0">Cancel Selected File</button></div></div><div id="mat-upload-progress" class="hidden text-xs font-bold text-purple-900 text-center">Uploading &amp; indexing file...</div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-5 py-2 rounded-full bg-white text-xs font-bold">Cancel</button><button type="submit" id="mat-upload-btn" class="lq-heading lq-yellow-pill px-6 py-2 rounded-full text-xs font-extrabold">Upload File</button></div></form>`);
 }
 function onStageMaterialFile(e) { const f = e.target.files[0]; if (!f) return; stagedMaterialFile = f; document.getElementById('staged-mat-name').innerText = `${f.name} (${(f.size / 1024).toFixed(1)} KB)`; document.getElementById('staged-mat-preview').classList.remove('hidden'); const t = document.getElementById('up-mat-title'); if (!t.value.trim()) t.value = f.name.replace(/\.[^/.]+$/, ''); }
 function clearStagedMaterialFile() { stagedMaterialFile = null; document.getElementById('up-mat-file').value = ''; document.getElementById('staged-mat-preview').classList.add('hidden'); }
@@ -2246,7 +2343,7 @@ async function submitMaterialUpload(e) {
     const subj = document.getElementById('up-mat-subj').value;
     const newMat = { id: 'mat-' + Date.now(), fileId: fid, subject: subj, topic: parseInt(document.getElementById('up-mat-topic').value), category: document.getElementById('up-mat-cat').value, title: titleVal, fileName: fileRef.name, fileSize: fileRef.size, mimeType: fileRef.type || 'application/octet-stream', uploaderId: currentUser.id, uploaderName: currentUser.name, uploaderRole: currentUser.role, uploadedAt: new Date().toLocaleDateString() };
     state.materials.unshift(newMat); getCleanMaterialData(newMat).catch(() => {}); stagedMaterialFile = null;
-    await awardStudentOnly(15, 15); await saveState(); closeModal(); activeMaterialSubject = subj; renderMaterialsView();
+    await awardStudentOnly(15, 15); await saveState(); closeModal(); activeMaterialSubject = subj; activeMaterialTopic = newMat.topic; activeMaterialCategory = 'ALL'; renderMaterialsView();
   } catch (err) { alert(err.message); document.getElementById('mat-upload-progress').classList.add('hidden'); document.getElementById('mat-upload-btn').disabled = false; }
 }
 async function downloadUploadedFile(fid, name) { const b = await getFileBlob(fid); if (!b) return alert('File not found.'); const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
@@ -2987,7 +3084,7 @@ function renderGradesView() {
     const sa = myAtts.filter(a => a.subject === code), avg = sa.length ? Math.round(sa.reduce((s, a) => s + a.pct, 0) / sa.length) : null, so = state.subjects.find(s => s.code === code);
     return `<tr><td class="py-3 px-4 font-bold text-purple-950">${code} <span class="font-normal text-slate-600 block text-[10px]">${escapeHtml(so?.title || 'USM Course')}</span></td><td class="py-3 px-4 text-center font-bold">${sa.length}</td><td class="py-3 px-4 text-center font-extrabold">${avg===null?'—':avg+'%'}</td><td class="py-3 px-4 text-center">${avg===null?`<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">Not Attempted</span>`:`<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${avg>=60?'bg-emerald-100 text-emerald-800':'bg-red-100 text-red-800'}">${avg>=60?'Mastered':'Needs Review'}</span>`}</td><td class="py-3 px-4 text-right"><button onclick="activeMaterialSubject='${code}';navigate('materials')" class="text-[10px] font-bold text-purple-700 underline">Study Notes</button></td></tr>`;
   }).join('');
-  vp.innerHTML = `<div class="space-y-6 max-w-4xl mx-auto"><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-5">${renderUserHeaderStrip()}<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center"><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">OVERALL AVERAGE</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${overallAvg}%</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">QUIZZES ATTEMPTED</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${myAtts.length}</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">WEAK TOPICS (&lt;60%)</p><p class="lq-heading text-2xl font-extrabold ${weak.length?'text-red-600':'text-emerald-600'} mt-1">${weak.length}</p></div></div><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900 pt-2">Subject Grades Overview</h3><div class="overflow-x-auto rounded-2xl border border-purple-200 bg-white/80"><table class="w-full text-left text-xs border-collapse"><thead><tr class="bg-purple-900 text-yellow-300 lq-heading text-[10px]"><th class="py-2.5 px-4">Subject</th><th class="py-2.5 px-4 text-center">Attempts</th><th class="py-2.5 px-4 text-center">Average %</th><th class="py-2.5 px-4 text-center">Status</th><th class="py-2.5 px-4 text-right">Action</th></tr></thead><tbody class="divide-y divide-purple-100">${rows || `<tr><td colspan="5" class="py-6 text-center font-bold text-purple-900">Enrol in subjects first.</td></tr>`}</tbody></table></div>${weak.length?`<div class="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2"><h4 class="lq-heading text-xs font-extrabold text-red-900">Recommended Revision (Below 60%)</h4><div class="flex flex-wrap gap-2">${weak.map(w=>`<button onclick="activeMaterialSubject='${w.subject}';navigate('materials')" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-3.5 py-1.5 rounded-full">${w.subject} Topic ${w.topic} (${w.avg}%)</button>`).join('')}</div></div>`:''}</div></div>`;
+  vp.innerHTML = `<div class="space-y-6 max-w-4xl mx-auto"><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-5">${renderUserHeaderStrip()}<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center"><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">OVERALL AVERAGE</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${overallAvg}%</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">QUIZZES ATTEMPTED</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${myAtts.length}</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">WEAK TOPICS (&lt;60%)</p><p class="lq-heading text-2xl font-extrabold ${weak.length?'text-red-600':'text-emerald-600'} mt-1">${weak.length}</p></div></div><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900 pt-2">Subject Grades Overview</h3><div class="overflow-x-auto rounded-2xl border border-purple-200 bg-white/80"><table class="w-full text-left text-xs border-collapse"><thead><tr class="bg-purple-900 text-yellow-300 lq-heading text-[10px]"><th class="py-2.5 px-4">Subject</th><th class="py-2.5 px-4 text-center">Attempts</th><th class="py-2.5 px-4 text-center">Average %</th><th class="py-2.5 px-4 text-center">Status</th><th class="py-2.5 px-4 text-right">Action</th></tr></thead><tbody class="divide-y divide-purple-100">${rows || `<tr><td colspan="5" class="py-6 text-center font-bold text-purple-900">Enrol in subjects first.</td></tr>`}</tbody></table></div>${weak.length?`<div class="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2"><h4 class="lq-heading text-xs font-extrabold text-red-900">Recommended Revision (Below 60%)</h4><div class="flex flex-wrap gap-2">${weak.map(w=>`<button onclick="activeMaterialSubject='${w.subject}';activeMaterialTopic=${w.topic};activeMaterialCategory='ALL';navigate('materials')" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-3.5 py-1.5 rounded-full">${w.subject} Topic ${w.topic} (${w.avg}%)</button>`).join('')}</div></div>`:''}</div></div>`;
 }
 
 let studyCalYear = new Date().getFullYear(), studyCalMonth = new Date().getMonth();
