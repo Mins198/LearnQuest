@@ -1196,7 +1196,7 @@ async function summarizeMaterialForStudent(matId, forceRefresh = false) {
           <button onclick="summarizeMaterialForStudent('${mat.id}',true)" class="bg-purple-100 hover:bg-purple-200 text-purple-900 text-[10px] font-bold px-3 py-1.5 rounded-full"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
           <button onclick="copyStudyNotesText()" class="bg-purple-100 hover:bg-purple-200 text-purple-900 text-[10px] font-bold px-3 py-1.5 rounded-full">Copy Notes</button>
           <button onclick="printStudyNotes()" class="bg-amber-300 hover:bg-amber-400 text-purple-950 text-[10px] font-extrabold px-3 py-1.5 rounded-full">Print / PDF</button>
-          <button onclick="closeModal()" class="font-bold text-lg ml-1">✕</button>
+          <button onclick="closeModal()" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-extrabold px-3 py-1.5 rounded-full">Close</button>
         </div>
       </div>
       <div id="ai-sum-box" class="bg-slate-50/95 rounded-3xl p-5 text-xs text-slate-800 border border-purple-300 max-h-[72vh] overflow-y-auto custom-scroll">
@@ -1250,7 +1250,7 @@ async function summarizeSubjectForStudent(subjectCode, topicNum = null, forceRef
           <button onclick="summarizeSubjectForStudent('${subjectCode}', ${topicNum === null ? 'null' : Number(topicNum)}, true)" class="bg-purple-100 hover:bg-purple-200 text-purple-900 text-[10px] font-bold px-3 py-1.5 rounded-full"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
           <button onclick="copyStudyNotesText()" class="bg-purple-100 hover:bg-purple-200 text-purple-900 text-[10px] font-bold px-3 py-1.5 rounded-full">Copy Notes</button>
           <button onclick="printStudyNotes()" class="bg-amber-300 hover:bg-amber-400 text-purple-950 text-[10px] font-extrabold px-3 py-1.5 rounded-full">Print / PDF</button>
-          <button onclick="closeModal()" class="font-bold text-lg ml-1">✕</button>
+          <button onclick="closeModal()" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-extrabold px-3 py-1.5 rounded-full">Close</button>
         </div>
       </div>
       <div id="ai-sum-box" class="bg-slate-50/95 rounded-3xl p-5 text-xs text-slate-800 border border-purple-300 max-h-[72vh] overflow-y-auto custom-scroll">
@@ -2322,7 +2322,7 @@ async function previewUploadedFile(fid, name, mime) {
   if (mime.startsWith('image/')) body = `<img src="${u}" class="max-h-96 mx-auto rounded-2xl" />`;
   else if (mime === 'application/pdf') body = `<iframe src="${u}" class="w-full h-96 rounded-2xl border"></iframe>`;
   else if (mime.startsWith('text/') || /\.(txt|md|csv)$/i.test(name)) body = `<pre class="bg-white p-4 rounded-2xl text-xs max-h-80 overflow-auto whitespace-pre-wrap">${escapeHtml(await b.text())}</pre>`;
-  openModal(`<div class="space-y-4"><div class="flex justify-between"><h3 class="lq-heading text-xs font-bold">${escapeHtml(name)}</h3><button onclick="closeModal()">✕</button></div>${body}<div class="flex justify-end"><button onclick="downloadUploadedFile('${fid}','${name}')" class="lq-heading lq-yellow-pill px-5 py-2 rounded-full text-xs font-extrabold">Download</button></div></div>`);
+  openModal(`<div class="space-y-4"><div class="flex justify-between"><h3 class="lq-heading text-xs font-bold">${escapeHtml(name)}</h3><button onclick="closeModal()" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-extrabold px-3 py-1 rounded-full">Close</button></div>${body}<div class="flex justify-end"><button onclick="downloadUploadedFile('${fid}','${name}')" class="lq-heading lq-yellow-pill px-5 py-2 rounded-full text-xs font-extrabold">Download</button></div></div>`);
 }
 function removeMaterial(id) {
   const m = state.materials.find(x => x.id === id);
