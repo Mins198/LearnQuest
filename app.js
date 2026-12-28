@@ -2947,8 +2947,50 @@ function renderAchievementsView() {
 async function claimAch(id, rm, xp) { currentUser.claimedAchievements.push(id); await awardStudentOnly(rm, xp); renderAchievementsView(); }
 
 function renderLeaderboardsView() {
-  const students = state.users.filter(u => u.role === 'Student').sort((a, b) => leaderboardMode === 'Top Likes' ? (b.likesReceived || 0) - (a.likesReceived || 0) : (((b.lvl || 1) * 100) + (b.xp || 0)) - (((a.lvl || 1) * 100) + (a.xp || 0)));
-  document.getElementById('viewport').innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto"><select onchange="leaderboardMode=this.value;renderLeaderboardsView()" class="lq-heading bg-purple-200 text-purple-900 font-bold text-xs px-5 py-2 rounded-full mb-4"><option value="Top Scorers" ${leaderboardMode === 'Top Scorers' ? 'selected' : ''}>Top Scorers</option><option value="Top Likes" ${leaderboardMode === 'Top Likes' ? 'selected' : ''}>Top Likes (Trusted Solvers)</option></select><div class="lq-subcard-grad rounded-3xl p-6 space-y-3">${!students.length ? `<p class="text-center text-xs font-bold py-8">No students registered yet.</p>` : students.map((st, i) => { ensureUserAvatar(st); return `<div class="bg-white/85 rounded-2xl px-5 py-3 flex justify-between items-center"><div class="flex items-center gap-3"><span class="lq-heading text-xs font-extrabold w-6">#${i + 1}</span>${renderVoxelCharacterSVG(st, 30, true)}<span class="lq-heading text-xs font-bold">${escapeHtml(st.name)} (${escapeHtml(st.matric)})</span></div><span class="lq-heading text-xs font-bold text-purple-800">${leaderboardMode === 'Top Likes' ? `${st.likesReceived || 0} Likes` : `LVL ${st.lvl || 1} (${st.xp || 0} XP) • RM ${st.rm || 0}`}</span></div>`; }).join('')}</div></div>`;
+  const students = state.users
+    .filter(u => u.role === 'Student' && u.status === 'APPROVED')
+    .sort((a, b) =>
+      leaderboardMode === 'Top Likes'
+        ? (b.likesReceived || 0) - (a.likesReceived || 0)
+        : (((b.lvl || 1) * 100) + (b.xp || 0)) - (((a.lvl || 1) * 100) + (a.xp || 0))
+    );
+
+  document.getElementById('viewport').innerHTML = `
+    <div class="lq-card-grad rounded-[32px] p-4 sm:p-8 max-w-4xl mx-auto">
+      <div class="mb-4">
+        <select onchange="leaderboardMode=this.value;renderLeaderboardsView()" class="lq-heading w-full sm:w-auto bg-purple-200 text-purple-900 font-bold text-xs px-5 py-2.5 rounded-full">
+          <option value="Top Scorers" ${leaderboardMode === 'Top Scorers' ? 'selected' : ''}>Top Scorers</option>
+          <option value="Top Likes" ${leaderboardMode === 'Top Likes' ? 'selected' : ''}>Top Likes (Trusted Solvers)</option>
+        </select>
+      </div>
+      <div class="lq-subcard-grad rounded-3xl p-3 sm:p-6 space-y-3">
+        ${!students.length
+          ? `<p class="text-center text-xs font-bold py-8">No students registered yet.</p>`
+          : students.map((st, i) => {
+              ensureUserAvatar(st);
+              return `
+                <div class="bg-white/85 rounded-2xl p-3.5 sm:px-5 sm:py-3 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="lq-heading text-xs font-extrabold w-6 shrink-0 text-center">#${i + 1}</span>
+                    ${renderVoxelCharacterSVG(st, 32, true)}
+                    <div class="min-w-0 flex-1">
+                      <p class="lq-heading text-xs font-bold leading-snug break-words">${escapeHtml(st.name)}</p>
+                      <p class="text-[10px] font-semibold text-slate-500 mt-0.5">${escapeHtml(st.matric)}</p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 pl-9 sm:pl-0 shrink-0">
+                    ${leaderboardMode === 'Top Likes'
+                      ? `<span class="lq-heading text-[10px] font-bold bg-pink-100 text-pink-800 px-3 py-1 rounded-full whitespace-nowrap">${st.likesReceived || 0} Likes</span>`
+                      : `
+                        <span class="lq-heading text-[10px] font-bold bg-purple-100 text-purple-900 px-2.5 py-1 rounded-full whitespace-nowrap">LVL ${st.lvl || 1}</span>
+                        <span class="lq-heading text-[10px] font-bold bg-indigo-100 text-indigo-900 px-2.5 py-1 rounded-full whitespace-nowrap">${st.xp || 0} XP</span>
+                        <span class="lq-heading text-[10px] font-bold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full whitespace-nowrap">RM ${st.rm || 0}</span>
+                      `}
+                  </div>
+                </div>`;
+            }).join('')}
+      </div>
+    </div>`;
 }
 
 function renderAppointmentsView() {
