@@ -3112,12 +3112,12 @@ function renderGradesView() {
     const diffBadge = diff === null ? '' : `<span class="text-[9px] font-extrabold ${diff >= 0 ? 'text-emerald-600' : 'text-red-600'}">${diff >= 0 ? '+' : ''}${diff}%</span>`;
 
     return `
-      <div class="flex flex-col items-center gap-1.5 flex-1 min-w-[44px]">
-        <div class="h-5 flex items-center gap-1">
-          <span class="text-[10px] font-extrabold text-purple-950">${latest ? latest.pct + '%' : '—'}</span>
+      <div class="flex flex-col items-center gap-1.5 flex-1 min-w-0">
+        <div class="h-5 flex items-center gap-0.5">
+          <span class="text-[9px] sm:text-[10px] font-extrabold text-purple-950">${latest ? latest.pct + '%' : '—'}</span>
           ${diffBadge}
         </div>
-        <div class="relative w-full max-w-[44px] h-40 bg-purple-100/70 rounded-t-xl border border-purple-200 overflow-hidden">
+        <div class="relative w-full max-w-[40px] h-36 sm:h-40 bg-purple-100/70 rounded-t-xl border border-purple-200 overflow-hidden">
           <div class="absolute left-0 right-0 border-t border-dashed border-red-400/70 pointer-events-none" style="bottom:60%"></div>
           ${layers.map(l => `
             <div title="Topic ${t} • Attempt ${l.num}: ${l.pct}%"
@@ -3126,13 +3126,13 @@ function renderGradesView() {
             </div>`).join('')}
         </div>
         <span class="lq-heading text-[10px] font-bold text-purple-900">T${t}</span>
-        <div class="flex flex-col items-center gap-0.5 mt-0.5 w-full">
+        <div class="flex flex-col items-center gap-0.5 mt-0.5 w-full text-center">
           ${tAtts.length
             ? tAtts.map((a, idx) => {
                 const col = attemptColors[Math.min(idx, attemptColors.length - 1)].bg;
-                return `<span class="inline-flex items-center gap-1 text-[9px] font-bold text-slate-700 leading-tight"><span class="w-2 h-2 rounded-full shrink-0" style="background:${col}"></span>A${idx + 1}: ${a.pct}%</span>`;
+                return `<span class="inline-flex items-center gap-1 text-[8px] sm:text-[9px] font-bold text-slate-700 leading-tight whitespace-nowrap"><span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0" style="background:${col}"></span>A${idx + 1}: ${a.pct}%</span>`;
               }).join('')
-            : `<span class="text-[9px] text-slate-400">No attempt</span>`}
+            : `<span class="text-[8px] sm:text-[9px] text-slate-400 leading-tight">None</span>`}
         </div>
       </div>`;
   }).join('');
@@ -3164,10 +3164,18 @@ function renderGradesView() {
 
   const rows = enrolled.map(code => {
     const sa = myAtts.filter(a => a.subject === code), avg = sa.length ? Math.round(sa.reduce((s, a) => s + a.pct, 0) / sa.length) : null, so = state.subjects.find(s => s.code === code);
-    return `<tr><td class="py-3 px-4 font-bold text-purple-950">${code} <span class="font-normal text-slate-600 block text-[10px]">${escapeHtml(so?.title || 'USM Course')}</span></td><td class="py-3 px-4 text-center font-bold">${sa.length}</td><td class="py-3 px-4 text-center font-extrabold">${avg===null?'—':avg+'%'}</td><td class="py-3 px-4 text-center">${avg===null?`<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">Not Attempted</span>`:`<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${avg>=60?'bg-emerald-100 text-emerald-800':'bg-red-100 text-red-800'}">${avg>=60?'Mastered':'Needs Review'}</span>`}</td><td class="py-3 px-4 text-right"><button onclick="activeMaterialSubject='${code}';navigate('materials')" class="text-[10px] font-bold text-purple-700 underline">Study Notes</button></td></tr>`;
+    return `<tr>
+      <td class="py-3 px-3 sm:px-4 font-bold text-purple-950 whitespace-nowrap">${code} <span class="font-normal text-slate-600 block text-[10px] max-w-[140px] sm:max-w-none truncate">${escapeHtml(so?.title || 'USM Course')}</span></td>
+      <td class="py-3 px-3 sm:px-4 text-center font-bold whitespace-nowrap">${sa.length}</td>
+      <td class="py-3 px-3 sm:px-4 text-center font-extrabold whitespace-nowrap">${avg === null ? '—' : avg + '%'}</td>
+      <td class="py-3 px-3 sm:px-4 text-center whitespace-nowrap">${avg === null
+        ? `<span class="inline-block whitespace-nowrap text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">Not Attempted</span>`
+        : `<span class="inline-block whitespace-nowrap text-[10px] font-bold px-2.5 py-0.5 rounded-full ${avg >= 60 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">${avg >= 60 ? 'Mastered' : 'Needs Review'}</span>`}</td>
+      <td class="py-3 px-3 sm:px-4 text-right whitespace-nowrap"><button onclick="activeMaterialSubject='${code}';navigate('materials')" class="text-[10px] font-bold text-purple-700 underline whitespace-nowrap">Study Notes</button></td>
+    </tr>`;
   }).join('');
 
-  vp.innerHTML = `<div class="space-y-6 max-w-4xl mx-auto"><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-5">${renderUserHeaderStrip()}${chartCardHtml}<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center"><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">OVERALL AVERAGE</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${overallAvg}%</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">QUIZZES ATTEMPTED</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${myAtts.length}</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">WEAK TOPICS (&lt;60%)</p><p class="lq-heading text-2xl font-extrabold ${weak.length?'text-red-600':'text-emerald-600'} mt-1">${weak.length}</p></div></div><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900 pt-2">Subject Grades Overview</h3><div class="overflow-x-auto rounded-2xl border border-purple-200 bg-white/80"><table class="w-full text-left text-xs border-collapse"><thead><tr class="bg-purple-900 text-yellow-300 lq-heading text-[10px]"><th class="py-2.5 px-4">Subject</th><th class="py-2.5 px-4 text-center">Attempts</th><th class="py-2.5 px-4 text-center">Average %</th><th class="py-2.5 px-4 text-center">Status</th><th class="py-2.5 px-4 text-right">Action</th></tr></thead><tbody class="divide-y divide-purple-100">${rows || `<tr><td colspan="5" class="py-6 text-center font-bold text-purple-900">Enrol in subjects first.</td></tr>`}</tbody></table></div>${weak.length?`<div class="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2"><h4 class="lq-heading text-xs font-extrabold text-red-900">Recommended Revision (Below 60%)</h4><div class="flex flex-wrap gap-2">${weak.map(w=>`<button onclick="activeMaterialSubject='${w.subject}';activeMaterialTopic=${w.topic};activeMaterialCategory='ALL';navigate('materials')" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-3.5 py-1.5 rounded-full">${w.subject} Topic ${w.topic} (${w.avg}%)</button>`).join('')}</div></div>`:''}</div></div>`;
+  vp.innerHTML = `<div class="space-y-6 max-w-4xl mx-auto"><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-5">${renderUserHeaderStrip()}${chartCardHtml}<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center"><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">OVERALL AVERAGE</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${overallAvg}%</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">QUIZZES ATTEMPTED</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${myAtts.length}</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">WEAK TOPICS (&lt;60%)</p><p class="lq-heading text-2xl font-extrabold ${weak.length?'text-red-600':'text-emerald-600'} mt-1">${weak.length}</p></div></div><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900 pt-2">Subject Grades Overview</h3><div class="overflow-x-auto rounded-2xl border border-purple-200 bg-white/80"><table class="w-full min-w-[520px] text-left text-xs border-collapse"><thead><tr class="bg-purple-900 text-yellow-300 lq-heading text-[10px]"><th class="py-2.5 px-4">Subject</th><th class="py-2.5 px-4 text-center">Attempts</th><th class="py-2.5 px-4 text-center">Average %</th><th class="py-2.5 px-4 text-center">Status</th><th class="py-2.5 px-4 text-right">Action</th></tr></thead><tbody class="divide-y divide-purple-100">${rows || `<tr><td colspan="5" class="py-6 text-center font-bold text-purple-900">Enrol in subjects first.</td></tr>`}</tbody></table></div>${weak.length?`<div class="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2"><h4 class="lq-heading text-xs font-extrabold text-red-900">Recommended Revision (Below 60%)</h4><div class="flex flex-wrap gap-2">${weak.map(w=>`<button onclick="activeMaterialSubject='${w.subject}';activeMaterialTopic=${w.topic};activeMaterialCategory='ALL';navigate('materials')" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-3.5 py-1.5 rounded-full">${w.subject} Topic ${w.topic} (${w.avg}%)</button>`).join('')}</div></div>`:''}</div></div>`;
 }
 
 let studyCalYear = new Date().getFullYear(), studyCalMonth = new Date().getMonth();
