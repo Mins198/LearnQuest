@@ -146,7 +146,7 @@ let stagedMaterialFile = null, stagedForumFile = null, stagedProfilePhotoDataUrl
 let profileSubView = 'main', shopMode = 'Buy', shopCategory = 'Clothes', enrolmentSubView = 'table';
 let activeMaterialSubject = null, activeMaterialTopic = null, activeMaterialCategory = 'ALL', questTab = 'Main Quest', leaderboardMode = 'Top Scorers', apptSubView = 'upcoming';
 let quizNav = { step: 'subjects', subject: null, topic: 1, quizObj: null, running: false, timeLeft: 0, lastReview: null };
-let calYear = new Date().getFullYear(), calMonth = new Date().getMonth(), selectedDateISO = new Date().toISOString().split('T')[0];
+let calYear = new Date().getFullYear(), calMonth = new Date().getMonth(), selectedDateISO = new Date().toISOString().split('T')[0], selectedBookSubj = '';
 let avatarPreviewTryOn = null, builderQuestions = [], currentAISourceMaterialName = null, tempCounterSlots = [];
 let timelineDayFilter = '30', timelineSortBy = 'date';
 
@@ -187,8 +187,7 @@ async function initStorageEngine() {
           if (!me) { logout(); showAuthMsg('Your account has been deleted from the database.', 'err'); return; }
           currentUser = me; updateAdminBadge(); renderNotifications();
           if (document.getElementById('chat-drawer')?.classList.contains('chat-open')) {
-            markChatTabSeen(chatTab);
-            renderChatMessages();
+            renderChatDrawer();
           }
           updateChatBadge();
           if (!quizNav.running && document.getElementById('modal-overlay').classList.contains('hidden')) navigate(currentSection, true);
@@ -2653,7 +2652,7 @@ function renderQuizzesView() {
   const latest = myAtt[myAtt.length - 1];
   if (!quizNav.running) {
     const reviewHtml = quizNav.lastReview ? `<div class="mt-6 bg-white/90 rounded-3xl p-5 border border-purple-300 space-y-3"><h4 class="lq-heading text-xs font-extrabold text-purple-950 uppercase">Detailed Answer &amp; Explanation Review</h4>${quizNav.lastReview.map((r, idx) => `<div class="p-3.5 rounded-2xl border text-xs ${r.isCorrect ? 'bg-emerald-50 border-emerald-300' : 'bg-red-50 border-red-300'} space-y-1"><p class="font-bold text-slate-900">${idx + 1}. ${escapeHtml(r.prompt)}</p><p>Your Answer: <strong>${escapeHtml(r.userAns || '(Blank)')}</strong> ${r.isCorrect ? '✓' : `✕ &nbsp;|&nbsp; Correct Answer: <strong class="text-emerald-800">${escapeHtml(r.correctAns)}</strong>`}</p>${r.explanation ? `<p class="text-[11px] text-slate-700 pt-1"><em>Why: ${escapeHtml(r.explanation)}</em></p>` : ''}</div>`).join('')}</div>` : '';
-    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto">${renderUserHeaderStrip("quizNav.step='quizzes';quizNav.lastReview=null;renderQuizzesView()")}<h3 class="lq-heading text-sm font-bold text-purple-800 text-center mb-4">${qObj.subject} : TOPIC ${qObj.topic} : ${escapeHtml(qObj.title)}</h3><div class="grid grid-cols-1 md:grid-cols-12 gap-6"><div class="md:col-span-7 bg-purple-400/45 rounded-[28px] p-6 min-h-[220px] flex flex-col justify-between"><h4 class="lq-heading text-xs font-bold text-purple-900">YOUR PERFORMANCE</h4>${!myAtt.length ? `<p class="text-xs font-bold text-center my-auto">No attempts yet.</p>` : `<div class="space-y-2 my-auto"><p class="text-xs font-bold">Latest: ${latest.pct}% (${latest.pct < 60 ? 'Weak Topic <60%' : 'Mastered'})</p><p class="text-[11px] font-semibold">History: ${myAtt.map(a => a.pct + '%').join(' → ')}</p></div>`}<p class="text-[10px] font-semibold">By ${escapeHtml(qObj.authorName)} ${qObj.sourceMaterialName ? `• Material Preserved: ${escapeHtml(qObj.sourceMaterialName)}` : ''}</p></div><div class="md:col-span-5 bg-purple-400/45 rounded-[28px] p-6 flex flex-col justify-center items-center space-y-3"><p class="lq-heading text-xs font-bold">ATTEMPT: ${myAtt.length} / ${qObj.maxAttempts}</p><p class="lq-heading text-xs font-bold">LATEST SCORE: ${latest ? `${latest.score}/${latest.total}` : `0/${qObj.questions.length}`}</p><p class="lq-heading text-xs font-bold">DURATION: ${qObj.duration} MINS</p><button onclick="beginQuizRun()" class="lq-heading lq-yellow-pill text-purple-900 font-extrabold px-8 py-2.5 rounded-full text-xs">ATTEMPT</button></div></div>${reviewHtml}</div>`;
+    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto">${renderUserHeaderStrip("quizNav.step='quizzes';quizNav.lastReview=null;renderQuizzesView()")}<h3 class="lq-heading text-sm font-bold text-purple-800 text-center mb-4">${qObj.subject} : TOPIC ${qObj.topic} : ${escapeHtml(qObj.title)}</h3><div class="grid grid-cols-1 md:grid-cols-12 gap-6"><div class="md:col-span-7 bg-purple-400/45 rounded-[28px] p-6 min-h-[220px] flex flex-col justify-between"><h4 class="lq-heading text-xs font-bold text-purple-900">YOUR PERFORMANCE</h4>${!myAtt.length ? `<p class="text-xs font-bold text-center my-auto">No attempts yet.</p>` : `<div class="space-y-2 my-auto"><p class="text-xs font-bold">Latest: ${latest.pct}% (${latest.pct < 60 ? 'Weak Topic <60%' : 'Mastered'})</p><p class="text-[11px] font-semibold">History: ${myAtt.map(a => a.pct + '%').join(' → ')}</p></div>`}<p class="text-[10px] font-semibold">By ${escapeHtml(qObj.authorName)} ${qObj.sourceMaterialName ? `• Material Preserved: ${escapeHtml(qObj.sourceMaterialName)}` : ''}</p></div><div class="md:col-span-5 bg-purple-400/45 rounded-[28px] p-6 flex flex-col justify-center items-center space-y-3"><p class="lq-heading text-xs font-bold">ATTEMPT: ${myAtt.length} / ${qObj.maxAttempts}</p><p class="lq-heading text-xs font-bold">LATEST SCORE: ${latest ? `${latest.score}/${latest.total}` : `0/${qObj.questions.length}`}</p><p class="lq-heading text-xs font-bold">DURATION: ${qObj.duration} MINS</p>${myAtt.length < qObj.maxAttempts ? `<button onclick="beginQuizRun()" class="lq-heading lq-yellow-pill text-purple-900 font-extrabold px-8 py-2.5 rounded-full text-xs">ATTEMPT</button>` : ''}</div></div>${reviewHtml}</div>`;
     return;
   }
 
@@ -2806,9 +2805,10 @@ function renderQuizBuilderModal(subjs, selSubj, selTop, titleVal, durVal, attVal
         <input type="number" id="qb-dur" value="${durVal}" placeholder="Duration (Mins)" class="lq-input bg-white font-bold" />
         <input type="number" id="qb-att" value="${attVal}" placeholder="Max Attempts" class="lq-input bg-white font-bold" />
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <input type="text" id="qb-title" value="${escapeHtml(titleVal)}" placeholder="Quiz Title" class="sm:col-span-2 lq-input bg-white font-bold" />
-        <input type="date" id="qb-due" value="${new Date(Date.now() + 7*86400000).toISOString().split('T')[0]}" title="Optional Due Date" class="lq-input bg-white font-bold" />
+        <input type="date" id="qb-due" min="${new Date().toISOString().split('T')[0]}" value="${new Date().toISOString().split('T')[0]}" title="Due Date" class="lq-input bg-white font-bold" />
+        <input type="time" id="qb-due-time" value="23:59" title="Due Time" class="lq-input bg-white font-bold" />
       </div>
       <div class="space-y-3 max-h-64 overflow-y-auto custom-scroll pr-1">
         ${builderQuestions.map((q, i) => `
@@ -2860,6 +2860,11 @@ async function publishCreatedQuiz() {
   if (!(currentUser.enrolled || []).includes(subj)) {
     return alert('You can only publish quizzes for subjects you are enrolled in.');
   }
+  const dueDateISO = document.getElementById('qb-due')?.value || '';
+  const dueTime = document.getElementById('qb-due-time')?.value || '23:59';
+  if (dueDateISO && new Date(`${dueDateISO}T${dueTime}`) < new Date()) {
+    return alert('Due date and time cannot be in the past.');
+  }
   const top = parseInt(document.getElementById('qb-topic').value);
   state.quizzes.push({
     id: 'qz-' + Date.now(),
@@ -2867,7 +2872,8 @@ async function publishCreatedQuiz() {
     topic: top,
     title,
     duration: dur,
-    dueDateISO: document.getElementById('qb-due')?.value || '',
+    dueDateISO,
+    dueTime,
     maxAttempts: att,
     rewardRM: 10,
     rewardXP: 10,
@@ -2955,8 +2961,11 @@ function renderAppointmentsView() {
     return;
   }
   if (apptSubView === 'book') {
-    const lects = state.users.filter(u => u.role === 'Lecturer' && u.status === 'APPROVED'), firstDay = new Date(calYear, calMonth, 1).getDay(), daysInM = new Date(calYear, calMonth + 1, 0).getDate();
-    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto"><button onclick="apptSubView='upcoming';renderAppointmentsView()" class="text-lg font-bold mb-2"><i class="fa-solid fa-arrow-left"></i></button><h3 class="lq-heading text-base font-bold text-purple-800 text-center mb-4">Book A Consultation</h3>${!lects.length ? `<p class="text-center text-xs font-bold py-12">No verified Lecturers registered yet.</p>` : `<div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center"><div class="md:col-span-6 bg-purple-300/60 rounded-3xl p-6 space-y-3"><select id="book-subj" class="lq-input bg-white font-bold">${(currentUser.enrolled.length ? currentUser.enrolled : state.subjects.map(s => s.code)).map(c => `<option>${c}</option>`).join('')}</select><select id="book-lect" class="lq-input bg-white font-bold">${lects.map(l => `<option value="${l.id}">${escapeHtml(l.name)} (${escapeHtml(l.room)})</option>`).join('')}</select><input type="date" id="book-date" value="${selectedDateISO}" onchange="selectedDateISO=this.value;renderAppointmentsView()" class="lq-input bg-white font-bold text-center" /><select id="book-time" class="lq-input bg-white font-bold"><option>09:00 AM - 10:00 AM</option><option>10:00 AM - 11:00 AM</option><option>11:00 AM - 12:00 PM</option><option>02:00 PM - 03:00 PM</option><option>03:30 PM - 04:30 PM</option><option>04:30 PM - 05:30 PM</option></select><textarea id="book-purpose" rows="2" placeholder="Consultation purpose..." class="w-full bg-white rounded-2xl p-3 text-xs font-semibold"></textarea><button onclick="submitStudentPreferredBooking()" class="lq-heading lq-yellow-pill w-full py-2.5 rounded-full text-xs font-extrabold">REQUEST CONSULTATION TIME</button></div><div class="md:col-span-6 bg-purple-300/60 rounded-3xl p-6"><div class="flex justify-between items-center bg-purple-200 rounded-full px-4 py-2 mb-3"><button onclick="calMonth--;if(calMonth<0){calMonth=11;calYear--;}renderAppointmentsView()" class="font-bold">&lt;</button><span class="lq-heading text-xs font-bold">${months[calMonth]} ${calYear}</span><button onclick="calMonth++;if(calMonth>11){calMonth=0;calYear++;}renderAppointmentsView()" class="font-bold">&gt;</button></div><div class="grid grid-cols-7 gap-1 text-center text-[10px] lq-heading font-bold mb-2"><span>SU</span><span>MO</span><span>TU</span><span>WE</span><span>TH</span><span>FR</span><span>SA</span></div><div class="grid grid-cols-7 gap-1 text-center">${Array.from({length:firstDay},()=>`<span></span>`).join('')}${Array.from({length:daysInM},(_,i)=>{ const d=i+1, iso=`${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; return `<button onclick="selectedDateISO='${iso}';renderAppointmentsView()" class="w-8 h-8 rounded-full text-[11px] font-bold mx-auto ${selectedDateISO===iso?'bg-yellow-300 ring-2 ring-purple-800':'bg-white/80'}">${d}</button>`; }).join('')}</div></div></div>`}</div>`;
+    const subjPool = currentUser.enrolled.length ? currentUser.enrolled : state.subjects.map(s => s.code);
+    if (!selectedBookSubj || !subjPool.includes(selectedBookSubj)) selectedBookSubj = subjPool[0] || '';
+    const lects = state.users.filter(u => u.role === 'Lecturer' && u.status === 'APPROVED' && (u.enrolled || []).includes(selectedBookSubj));
+    const firstDay = new Date(calYear, calMonth, 1).getDay(), daysInM = new Date(calYear, calMonth + 1, 0).getDate();
+    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto"><button onclick="apptSubView='upcoming';renderAppointmentsView()" class="text-lg font-bold mb-2"><i class="fa-solid fa-arrow-left"></i></button><h3 class="lq-heading text-base font-bold text-purple-800 text-center mb-4">Book A Consultation</h3><div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center"><div class="md:col-span-6 bg-purple-300/60 rounded-3xl p-6 space-y-3"><select id="book-subj" onchange="selectedBookSubj=this.value;renderAppointmentsView()" class="lq-input bg-white font-bold">${subjPool.map(c => `<option value="${c}" ${c === selectedBookSubj ? 'selected' : ''}>${c}</option>`).join('')}</select><select id="book-lect" class="lq-input bg-white font-bold">${lects.length ? lects.map(l => `<option value="${l.id}">${escapeHtml(l.name)} (${escapeHtml(l.room)})</option>`).join('') : `<option value="">No lecturer enrolled in ${selectedBookSubj}</option>`}</select><input type="date" id="book-date" value="${selectedDateISO}" onchange="selectedDateISO=this.value;renderAppointmentsView()" class="lq-input bg-white font-bold text-center" /><select id="book-time" class="lq-input bg-white font-bold"><option>09:00 AM - 10:00 AM</option><option>10:00 AM - 11:00 AM</option><option>11:00 AM - 12:00 PM</option><option>02:00 PM - 03:00 PM</option><option>03:30 PM - 04:30 PM</option><option>04:30 PM - 05:30 PM</option></select><textarea id="book-purpose" rows="2" placeholder="Consultation purpose..." class="w-full bg-white rounded-2xl p-3 text-xs font-semibold"></textarea><button onclick="submitStudentPreferredBooking()" class="lq-heading lq-yellow-pill w-full py-2.5 rounded-full text-xs font-extrabold">REQUEST CONSULTATION TIME</button></div><div class="md:col-span-6 bg-purple-300/60 rounded-3xl p-6"><div class="flex justify-between items-center bg-purple-200 rounded-full px-4 py-2 mb-3"><button onclick="calMonth--;if(calMonth<0){calMonth=11;calYear--;}renderAppointmentsView()" class="font-bold">&lt;</button><span class="lq-heading text-xs font-bold">${months[calMonth]} ${calYear}</span><button onclick="calMonth++;if(calMonth>11){calMonth=0;calYear++;}renderAppointmentsView()" class="font-bold">&gt;</button></div><div class="grid grid-cols-7 gap-1 text-center text-[10px] lq-heading font-bold mb-2"><span>SU</span><span>MO</span><span>TU</span><span>WE</span><span>TH</span><span>FR</span><span>SA</span></div><div class="grid grid-cols-7 gap-1 text-center">${Array.from({length:firstDay},()=>`<span></span>`).join('')}${Array.from({length:daysInM},(_,i)=>{ const d=i+1, iso=`${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; return `<button onclick="selectedDateISO='${iso}';renderAppointmentsView()" class="w-8 h-8 rounded-full text-[11px] font-bold mx-auto ${selectedDateISO===iso?'bg-yellow-300 ring-2 ring-purple-800':'bg-white/80'}">${d}</button>`; }).join('')}</div></div></div></div>`;
     return;
   }
   const hist = myAppts.filter(a => a.state === 'history');
@@ -2965,6 +2974,7 @@ function renderAppointmentsView() {
 
 async function submitStudentPreferredBooking() {
   const subj = document.getElementById('book-subj').value, lid = document.getElementById('book-lect').value, dateISO = document.getElementById('book-date').value, time = document.getElementById('book-time').value, purpose = document.getElementById('book-purpose').value.trim();
+  if (!lid) return alert('No lecturer is enrolled in this subject.');
   if (!purpose) return alert('Enter consultation purpose.');
   if (state.appointments.some(a => a.state === 'upcoming' && a.status === 'APPROVED' && a.lecturerId === lid && a.dateISO === dateISO && a.time === time)) return alert('Conflict: Lecturer already has a confirmed booking at that time.');
   const lect = state.users.find(u => u.id === lid);
@@ -3076,15 +3086,88 @@ function renderDashboardView() {
   filtered.sort((a, b) => timelineSortBy === 'course' ? (a.subject.localeCompare(b.subject) || a.diffDays - b.diffDays) : (a.diffDays - b.diffDays));
   vp.innerHTML = `<div class="space-y-6 max-w-4xl mx-auto"><div class="lq-card-grad rounded-[32px] p-6 sm:p-8">${renderUserHeaderStrip()}<div class="flex flex-wrap justify-between items-center gap-3"><div><h3 class="lq-heading text-base sm:text-lg font-extrabold text-purple-950">Hi, ${escapeHtml(currentUser.name)}!</h3><p class="text-xs text-purple-800 font-semibold mt-0.5">${enrolled.length} Enrolled Course(s) • ${filtered.length} Upcoming Item(s)</p></div><div class="flex flex-wrap gap-2">${isStudent ? `<button onclick="navigate('grades')" class="lq-heading bg-purple-800 text-yellow-300 text-[10px] font-bold px-4 py-2 rounded-full shadow-sm"><i class="fa-solid fa-chart-line mr-1"></i>My Grades</button>` : ''}<button onclick="navigate('materials')" class="lq-heading lq-yellow-pill text-purple-950 text-[10px] font-extrabold px-4 py-2 rounded-full"><i class="fa-solid fa-folder-open mr-1"></i>Materials</button></div></div></div><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-3"><div class="flex justify-between items-center"><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900"><i class="fa-solid fa-bullhorn mr-1.5"></i>Campus &amp; Course Announcements</h3>${(currentUser.role==='Admin'||currentUser.role==='Lecturer')?`<button onclick="openAnnouncementModal()" class="lq-heading lq-yellow-pill text-purple-950 text-[10px] font-extrabold px-3.5 py-1 rounded-full">+ Post</button>`:''}</div>${!(state.announcements||[]).filter(a=>a.scope==='CAMPUS'||enrolled.includes(a.scope)||currentUser.role==='Admin').length?`<p class="text-xs font-semibold text-purple-900 bg-white/60 rounded-2xl p-4 text-center">No announcements posted yet.</p>`:`<div class="flex gap-3 overflow-x-auto custom-scroll pb-2">${(state.announcements||[]).filter(a=>a.scope==='CAMPUS'||enrolled.includes(a.scope)||currentUser.role==='Admin').map(a=>`<div class="min-w-[240px] max-w-[260px] bg-white/90 rounded-2xl p-4 border border-purple-200 shadow-sm shrink-0 space-y-1"><div class="flex justify-between items-center"><span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full ${a.scope==='CAMPUS'?'bg-red-100 text-red-800':'bg-purple-200 text-purple-900'}">${escapeHtml(a.scope)}</span>${(currentUser.role==='Admin'||currentUser.id===a.authorId)?`<button onclick="deleteAnnouncement('${a.id}')" class="text-red-600 text-[10px] font-bold">✕</button>`:''}</div><h4 class="font-bold text-xs text-purple-950 pt-1">${escapeHtml(a.title)}</h4><p class="text-[11px] text-slate-700 leading-snug">${escapeHtml(a.body)}</p><p class="text-[9px] text-slate-500 pt-1">By ${escapeHtml(a.authorName)} • ${a.createdAt}</p></div>`).join('')}</div>`}</div><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-4"><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900"><i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Recently Accessed</h3>${!recent.length ? `<p class="text-xs font-semibold text-purple-900 bg-white/60 rounded-2xl p-4 text-center">Open any study guide or quiz and it will appear here for 1-click access.</p>` : `<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${recent.map(r => `<button onclick="openRecentItem('${r.type}','${r.id}','${escapeHtml(r.subject)}')" class="bg-white/85 hover:bg-white rounded-2xl p-4 text-left border border-purple-200 shadow-sm transition space-y-1"><span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full ${r.type === 'quiz' ? 'bg-amber-200 text-amber-950' : 'bg-indigo-100 text-indigo-900'}">${r.type} • ${escapeHtml(r.subject)}</span><p class="font-bold text-xs text-purple-950 line-clamp-1 pt-1">${escapeHtml(r.title)}</p><p class="text-[10px] text-slate-500">Opened ${r.visitedAt}</p></button>`).join('')}</div>`}</div><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-4"><div class="flex flex-wrap justify-between items-center gap-3"><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900"><i class="fa-solid fa-calendar-week mr-1.5"></i>Timeline</h3><div class="flex flex-wrap gap-2"><select onchange="timelineDayFilter=this.value;renderDashboardView()" class="bg-white rounded-full px-3.5 py-1.5 text-[11px] font-bold shadow-sm"><option value="all" ${timelineDayFilter==='all'?'selected':''}>All</option><option value="overdue" ${timelineDayFilter==='overdue'?'selected':''}>Overdue</option><option value="7" ${timelineDayFilter==='7'?'selected':''}>Next 7 days</option><option value="30" ${timelineDayFilter==='30'?'selected':''}>Next 30 days</option></select><select onchange="timelineSortBy=this.value;renderDashboardView()" class="bg-white rounded-full px-3.5 py-1.5 text-[11px] font-bold shadow-sm"><option value="date" ${timelineSortBy==='date'?'selected':''}>Sort by Date</option><option value="course" ${timelineSortBy==='course'?'selected':''}>Sort by Course</option></select></div></div>${!filtered.length ? `<p class="text-xs font-semibold text-purple-900 bg-white/60 rounded-2xl p-6 text-center">No upcoming activities due for this filter.</p>` : `<div class="space-y-3">${filtered.map(ev => `<div class="bg-white/90 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 shadow-sm border border-purple-200"><div><span class="text-[9px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${ev.kind==='Quiz'?'bg-amber-200 text-amber-950':'bg-purple-200 text-purple-950'}">${ev.kind} • ${escapeHtml(ev.subject)}</span>${ev.diffDays<0?`<span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-600 text-white ml-1">Overdue</span>`:''}<h4 class="font-bold text-xs sm:text-sm text-purple-950 mt-1">${escapeHtml(ev.title)}</h4><p class="text-[11px] text-slate-600">${escapeHtml(ev.dateISO)} • ${escapeHtml(ev.time)}</p></div><button onclick="${ev.actionJs}" class="lq-heading lq-yellow-pill text-purple-950 text-[10px] font-extrabold px-4 py-1.5 rounded-full">${ev.actionLabel}</button></div>`).join('')}</div>`}</div></div>`;
 }
+let gradesChartSubject = '';
+
 function renderGradesView() {
   if (currentUser.role !== 'Student') return navigate('dashboard');
   const vp = document.getElementById('viewport'), myAtts = state.attempts.filter(a => a.userId === currentUser.id), weak = computeWeakTopicsForUser(currentUser.id);
   const overallAvg = myAtts.length ? Math.round(myAtts.reduce((s, a) => s + a.pct, 0) / myAtts.length) : 0;
-  const rows = (currentUser.enrolled || []).map(code => {
+  const enrolled = currentUser.enrolled || [];
+  if (!gradesChartSubject || !enrolled.includes(gradesChartSubject)) gradesChartSubject = enrolled[0] || '';
+
+  const attemptColors = [
+    { bg: '#C4B5FD', label: 'Attempt 1' },
+    { bg: '#8B5CF6', label: 'Attempt 2' },
+    { bg: '#FACC15', label: 'Attempt 3' },
+    { bg: '#10B981', label: 'Attempt 4+' }
+  ];
+
+  const topicBarsHtml = [1, 2, 3, 4, 5, 6].map(t => {
+    const tAtts = myAtts.filter(a => a.subject === gradesChartSubject && Number(a.topic) === t);
+    const layers = tAtts
+      .map((a, idx) => ({ pct: a.pct, num: idx + 1, color: attemptColors[Math.min(idx, attemptColors.length - 1)].bg }))
+      .sort((a, b) => b.pct - a.pct);
+    const latest = tAtts[tAtts.length - 1];
+    const diff = tAtts.length >= 2 ? (latest.pct - tAtts[0].pct) : null;
+    const diffBadge = diff === null ? '' : `<span class="text-[9px] font-extrabold ${diff >= 0 ? 'text-emerald-600' : 'text-red-600'}">${diff >= 0 ? '+' : ''}${diff}%</span>`;
+
+    return `
+      <div class="flex flex-col items-center gap-1.5 flex-1 min-w-[44px]">
+        <div class="h-5 flex items-center gap-1">
+          <span class="text-[10px] font-extrabold text-purple-950">${latest ? latest.pct + '%' : '—'}</span>
+          ${diffBadge}
+        </div>
+        <div class="relative w-full max-w-[44px] h-40 bg-purple-100/70 rounded-t-xl border border-purple-200 overflow-hidden">
+          <div class="absolute left-0 right-0 border-t border-dashed border-red-400/70 pointer-events-none" style="bottom:60%"></div>
+          ${layers.map(l => `
+            <div title="Topic ${t} • Attempt ${l.num}: ${l.pct}%"
+              style="height:${Math.max(l.pct, 4)}%; background:${l.color};"
+              class="absolute bottom-0 left-0 right-0 rounded-t-lg border-t border-white/60 transition-all duration-300">
+            </div>`).join('')}
+        </div>
+        <span class="lq-heading text-[10px] font-bold text-purple-900">T${t}</span>
+        <div class="flex flex-col items-center gap-0.5 mt-0.5 w-full">
+          ${tAtts.length
+            ? tAtts.map((a, idx) => {
+                const col = attemptColors[Math.min(idx, attemptColors.length - 1)].bg;
+                return `<span class="inline-flex items-center gap-1 text-[9px] font-bold text-slate-700 leading-tight"><span class="w-2 h-2 rounded-full shrink-0" style="background:${col}"></span>A${idx + 1}: ${a.pct}%</span>`;
+              }).join('')
+            : `<span class="text-[9px] text-slate-400">No attempt</span>`}
+        </div>
+      </div>`;
+  }).join('');
+
+
+  const chartCardHtml = `
+    <div class="bg-white/85 rounded-3xl p-5 shadow-sm border border-purple-200 space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h3 class="lq-heading text-xs sm:text-sm font-extrabold text-purple-950"><i class="fa-solid fa-chart-column mr-1.5 text-purple-700"></i>Topic Improvement Bar Chart</h3>
+          <p class="text-[10px] text-slate-600 font-semibold">Layered by quiz attempt (dashed line = 60% mastery)</p>
+        </div>
+        ${enrolled.length ? `
+          <select onchange="gradesChartSubject=this.value;renderGradesView()" class="bg-purple-100 text-purple-950 rounded-full px-4 py-1.5 text-xs font-extrabold lq-heading outline-none">
+            ${enrolled.map(c => `<option value="${c}" ${c === gradesChartSubject ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>` : ''}
+      </div>
+      ${!enrolled.length
+        ? `<p class="text-xs font-bold text-center text-purple-900 py-8">Enrol in subjects to view your topic improvement chart.</p>`
+        : `
+          <div class="flex flex-wrap items-center gap-3 text-[10px] font-bold text-slate-700">
+            ${attemptColors.map(c => `<span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:${c.bg}"></span>${c.label}</span>`).join('')}
+          </div>
+          <div class="flex items-start justify-between gap-2 sm:gap-4 pt-2 px-1">
+            ${topicBarsHtml}
+          </div>
+        `}
+    </div>`;
+
+  const rows = enrolled.map(code => {
     const sa = myAtts.filter(a => a.subject === code), avg = sa.length ? Math.round(sa.reduce((s, a) => s + a.pct, 0) / sa.length) : null, so = state.subjects.find(s => s.code === code);
     return `<tr><td class="py-3 px-4 font-bold text-purple-950">${code} <span class="font-normal text-slate-600 block text-[10px]">${escapeHtml(so?.title || 'USM Course')}</span></td><td class="py-3 px-4 text-center font-bold">${sa.length}</td><td class="py-3 px-4 text-center font-extrabold">${avg===null?'—':avg+'%'}</td><td class="py-3 px-4 text-center">${avg===null?`<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">Not Attempted</span>`:`<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${avg>=60?'bg-emerald-100 text-emerald-800':'bg-red-100 text-red-800'}">${avg>=60?'Mastered':'Needs Review'}</span>`}</td><td class="py-3 px-4 text-right"><button onclick="activeMaterialSubject='${code}';navigate('materials')" class="text-[10px] font-bold text-purple-700 underline">Study Notes</button></td></tr>`;
   }).join('');
-  vp.innerHTML = `<div class="space-y-6 max-w-4xl mx-auto"><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-5">${renderUserHeaderStrip()}<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center"><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">OVERALL AVERAGE</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${overallAvg}%</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">QUIZZES ATTEMPTED</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${myAtts.length}</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">WEAK TOPICS (&lt;60%)</p><p class="lq-heading text-2xl font-extrabold ${weak.length?'text-red-600':'text-emerald-600'} mt-1">${weak.length}</p></div></div><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900 pt-2">Subject Grades Overview</h3><div class="overflow-x-auto rounded-2xl border border-purple-200 bg-white/80"><table class="w-full text-left text-xs border-collapse"><thead><tr class="bg-purple-900 text-yellow-300 lq-heading text-[10px]"><th class="py-2.5 px-4">Subject</th><th class="py-2.5 px-4 text-center">Attempts</th><th class="py-2.5 px-4 text-center">Average %</th><th class="py-2.5 px-4 text-center">Status</th><th class="py-2.5 px-4 text-right">Action</th></tr></thead><tbody class="divide-y divide-purple-100">${rows || `<tr><td colspan="5" class="py-6 text-center font-bold text-purple-900">Enrol in subjects first.</td></tr>`}</tbody></table></div>${weak.length?`<div class="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2"><h4 class="lq-heading text-xs font-extrabold text-red-900">Recommended Revision (Below 60%)</h4><div class="flex flex-wrap gap-2">${weak.map(w=>`<button onclick="activeMaterialSubject='${w.subject}';activeMaterialTopic=${w.topic};activeMaterialCategory='ALL';navigate('materials')" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-3.5 py-1.5 rounded-full">${w.subject} Topic ${w.topic} (${w.avg}%)</button>`).join('')}</div></div>`:''}</div></div>`;
+
+  vp.innerHTML = `<div class="space-y-6 max-w-4xl mx-auto"><div class="lq-card-grad rounded-[32px] p-6 sm:p-8 space-y-5">${renderUserHeaderStrip()}${chartCardHtml}<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center"><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">OVERALL AVERAGE</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${overallAvg}%</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">QUIZZES ATTEMPTED</p><p class="lq-heading text-2xl font-extrabold text-purple-950 mt-1">${myAtts.length}</p></div><div class="bg-white/85 rounded-2xl p-4 shadow-sm border border-purple-200"><p class="lq-heading text-[10px] font-bold text-purple-700">WEAK TOPICS (&lt;60%)</p><p class="lq-heading text-2xl font-extrabold ${weak.length?'text-red-600':'text-emerald-600'} mt-1">${weak.length}</p></div></div><h3 class="lq-heading text-xs sm:text-sm font-bold text-purple-900 pt-2">Subject Grades Overview</h3><div class="overflow-x-auto rounded-2xl border border-purple-200 bg-white/80"><table class="w-full text-left text-xs border-collapse"><thead><tr class="bg-purple-900 text-yellow-300 lq-heading text-[10px]"><th class="py-2.5 px-4">Subject</th><th class="py-2.5 px-4 text-center">Attempts</th><th class="py-2.5 px-4 text-center">Average %</th><th class="py-2.5 px-4 text-center">Status</th><th class="py-2.5 px-4 text-right">Action</th></tr></thead><tbody class="divide-y divide-purple-100">${rows || `<tr><td colspan="5" class="py-6 text-center font-bold text-purple-900">Enrol in subjects first.</td></tr>`}</tbody></table></div>${weak.length?`<div class="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2"><h4 class="lq-heading text-xs font-extrabold text-red-900">Recommended Revision (Below 60%)</h4><div class="flex flex-wrap gap-2">${weak.map(w=>`<button onclick="activeMaterialSubject='${w.subject}';activeMaterialTopic=${w.topic};activeMaterialCategory='ALL';navigate('materials')" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-3.5 py-1.5 rounded-full">${w.subject} Topic ${w.topic} (${w.avg}%)</button>`).join('')}</div></div>`:''}</div></div>`;
 }
 
 let studyCalYear = new Date().getFullYear(), studyCalMonth = new Date().getMonth();
@@ -3124,10 +3207,42 @@ function renderCalendarView() {
   vp.innerHTML = `<div class="lq-card-grad rounded-[32px] p-6 sm:p-8 max-w-4xl mx-auto space-y-5">${renderUserHeaderStrip()}<div class="flex justify-between items-center bg-purple-200/80 rounded-full px-5 py-2.5"><button onclick="studyCalMonth--;if(studyCalMonth<0){studyCalMonth=11;studyCalYear--;}renderCalendarView()" class="font-extrabold text-purple-950">&lt;</button><span class="lq-heading text-xs sm:text-sm font-bold text-purple-950">${months[studyCalMonth]} ${studyCalYear}</span><button onclick="studyCalMonth++;if(studyCalMonth>11){studyCalMonth=0;studyCalYear++;}renderCalendarView()" class="font-extrabold text-purple-950">&gt;</button></div><div class="grid grid-cols-7 gap-2 text-center text-[10px] lq-heading font-bold text-purple-900"><span>SUN</span><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span></div><div class="grid grid-cols-7 gap-2">${Array.from({length:firstDay},()=>`<div></div>`).join('')}${Array.from({length:daysInM},(_,i)=>{ const d=i+1, iso=`${studyCalYear}-${String(studyCalMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, evs=eventsByDate[iso]||[]; return `<div class="bg-white/85 rounded-2xl p-2 min-h-[76px] border border-purple-200 flex flex-col gap-1"><span class="text-[11px] font-extrabold text-purple-950">${d}</span>${evs.map(e=>`<button onclick="${e.js}" class="${e.color} text-[9px] font-bold px-1.5 py-0.5 rounded-lg truncate text-left">${escapeHtml(e.label)}</button>`).join('')}</div>`; }).join('')}</div></div>`;
 }
 
-function markChatTabSeen(tab) {
-  if (!currentUser || currentUser.role === 'Admin') return;
-  localStorage.setItem(`lq_chat_seen_${tab}_${currentUser.id}`, String(Date.now()));
+function getRoomSeenTime(roomKey) {
+  if (!currentUser) return 0;
+  return parseInt(localStorage.getItem(`lq_seen_${roomKey}_${currentUser.id}`) || '0');
+}
+
+function getRoomClearedTime(roomKey) {
+  if (!currentUser) return 0;
+  return parseInt(localStorage.getItem(`lq_cleared_${roomKey}_${currentUser.id}`) || '0');
+}
+
+function getVisibleRoomMessages(roomKey) {
+  const clearedAt = getRoomClearedTime(roomKey);
+  return (state.messages || []).filter(m => {
+    if (m.room !== roomKey) return false;
+    const ts = parseInt(String(m.id || '').replace('msg-', '')) || 0;
+    return ts > clearedAt;
+  });
+}
+
+function markRoomSeen(roomKey) {
+  if (!currentUser || !roomKey || currentUser.role === 'Admin') return;
+  const maxMsgTs = (state.messages || [])
+    .filter(m => m.room === roomKey)
+    .reduce((max, m) => Math.max(max, parseInt(String(m.id || '').replace('msg-', '')) || 0), 0);
+  localStorage.setItem(`lq_seen_${roomKey}_${currentUser.id}`, String(Math.max(Date.now(), maxMsgTs)));
   updateChatBadge();
+}
+
+
+function getRoomUnreadCount(roomKey) {
+  const seen = Math.max(getRoomSeenTime(roomKey), getRoomClearedTime(roomKey));
+  return (state.messages || []).filter(m => {
+    if (m.room !== roomKey || m.senderId === currentUser.id) return false;
+    const ts = parseInt(String(m.id || '').replace('msg-', '')) || 0;
+    return ts > seen;
+  }).length;
 }
 
 function updateChatBadge() {
@@ -3140,16 +3255,16 @@ function updateChatBadge() {
     prvBadge?.classList.add('hidden');
     return;
   }
-  const seenGrp = parseInt(localStorage.getItem('lq_chat_seen_group_' + currentUser.id) || '0');
-  const seenPrv = parseInt(localStorage.getItem('lq_chat_seen_private_' + currentUser.id) || '0');
   const enrolled = currentUser.enrolled || [];
   let grpUnread = 0, prvUnread = 0;
 
   (state.messages || []).forEach(m => {
     if (m.senderId === currentUser.id) return;
     const ts = parseInt(String(m.id || '').replace('msg-', '')) || 0;
-    if (m.room.startsWith('grp_') && enrolled.includes(m.room.slice(4)) && ts > seenGrp) grpUnread++;
-    else if (m.room.startsWith('dm_') && m.room.slice(3).split('_').includes(currentUser.id) && ts > seenPrv) prvUnread++;
+    const seen = Math.max(getRoomSeenTime(m.room), getRoomClearedTime(m.room));
+    if (ts <= seen) return;
+    if (m.room.startsWith('grp_') && enrolled.includes(m.room.slice(4))) grpUnread++;
+    else if (m.room.startsWith('dm_') && m.room.slice(3).split('_').includes(currentUser.id)) prvUnread++;
   });
 
   const total = grpUnread + prvUnread;
@@ -3164,43 +3279,121 @@ function toggleChatDrawer(force) {
   if (!el) return;
   const open = typeof force === 'boolean' ? force : !el.classList.contains('chat-open');
   el.classList.toggle('chat-open', open);
-  if (open) {
-    markChatTabSeen(chatTab);
-    renderChatDrawer();
-  }
+  if (open) renderChatDrawer();
 }
 
 function renderChatDrawer() {
   if (!currentUser) return;
   document.getElementById('chat-tab-group')?.classList.toggle('border-b-2', chatTab === 'group');
   document.getElementById('chat-tab-private')?.classList.toggle('border-b-2', chatTab === 'private');
+
+  const selectorBar = document.getElementById('chat-selector-bar');
   const searchEl = document.getElementById('chat-search-input');
-  if (searchEl) searchEl.classList.toggle('hidden', chatTab !== 'private');
-  const q = (searchEl?.value || '').trim().toLowerCase();
-  const sel = document.getElementById('chat-target-select');
-  if (!sel) return;
-  const opts = chatTab === 'group'
-    ? (currentUser.enrolled || []).map(c => ({ id: c, label: `${c} Group Chat` }))
-    : state.users
-        .filter(u => u.id !== currentUser.id && u.role !== 'Admin' && u.status === 'APPROVED' && (!q || u.name.toLowerCase().includes(q)))
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(u => ({ id: u.id, label: `${u.name} (${u.role})` }));
-  if (!opts.length) { sel.innerHTML = `<option value="">No matches found</option>`; chatTarget = ''; renderChatMessages(); return; }
-  if (!opts.some(o => o.id === chatTarget)) chatTarget = opts[0].id;
-  sel.innerHTML = opts.map(o => `<option value="${o.id}" ${o.id === chatTarget ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
-  renderChatMessages();
+  const dmHeader = document.getElementById('chat-dm-header');
+  const dmTitle = document.getElementById('chat-dm-title');
+  const chatList = document.getElementById('chat-private-list');
+  const msgBox = document.getElementById('chat-messages-box');
+  const form = document.getElementById('chat-form');
+
+  // LIST VIEW (Both Group & Private use WhatsApp-style list)
+  if (!chatTarget) {
+    selectorBar.classList.remove('hidden');
+    if (searchEl) searchEl.placeholder = chatTab === 'group' ? 'Search course...' : 'Search name...';
+    dmHeader.classList.add('hidden');
+    chatList.classList.remove('hidden');
+    msgBox.classList.add('hidden');
+    form.classList.add('hidden');
+
+    const q = (searchEl?.value || '').trim().toLowerCase();
+    const items = chatTab === 'group'
+      ? (currentUser.enrolled || [])
+          .filter(c => !q || c.toLowerCase().includes(q))
+          .map(c => {
+            const roomKey = `grp_${c}`;
+            const roomMsgs = getVisibleRoomMessages(roomKey);
+            const lastMsg = roomMsgs[roomMsgs.length - 1] || null;
+            const lastTs = lastMsg ? (parseInt(String(lastMsg.id || '').replace('msg-', '')) || 0) : 0;
+            return { id: c, title: `${c} Group Chat`, sub: 'Course Group', lastMsg, lastTs, unread: getRoomUnreadCount(roomKey) };
+          })
+      : state.users
+          .filter(u => u.id !== currentUser.id && u.role !== 'Admin' && u.status === 'APPROVED' && (!q || u.name.toLowerCase().includes(q)))
+          .map(u => {
+            const roomKey = `dm_${[currentUser.id, u.id].sort().join('_')}`;
+            const roomMsgs = getVisibleRoomMessages(roomKey);
+            const lastMsg = roomMsgs[roomMsgs.length - 1] || null;
+            const lastTs = lastMsg ? (parseInt(String(lastMsg.id || '').replace('msg-', '')) || 0) : 0;
+            return { id: u.id, title: u.name, sub: u.role, lastMsg, lastTs, unread: getRoomUnreadCount(roomKey) };
+          });
+
+    items.sort((a, b) => b.lastTs - a.lastTs || a.title.localeCompare(b.title));
+
+    chatList.innerHTML = !items.length
+      ? `<p class="text-center text-slate-500 py-8">${chatTab === 'group' ? 'No enrolled courses found.' : 'No users found.'}</p>`
+      : items.map(({ id, title, sub, lastMsg, unread }) => `
+        <button onclick="chatTarget='${id}';renderChatDrawer()" class="w-full text-left p-3 rounded-2xl border ${unread ? 'bg-purple-100/90 border-purple-400' : 'bg-white hover:bg-purple-50 border-purple-100'} flex items-center justify-between gap-2 transition">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <p class="font-extrabold text-purple-950 truncate">${escapeHtml(title)} <span class="font-normal text-[10px] text-purple-700">(${escapeHtml(sub)})</span></p>
+              ${lastMsg?.sentAt ? `<span class="text-[9px] text-slate-500 shrink-0">${lastMsg.sentAt}</span>` : ''}
+            </div>
+            <p class="text-[11px] ${unread ? 'font-bold text-purple-900' : 'text-slate-500'} truncate mt-0.5">
+              ${lastMsg ? `${lastMsg.senderId === currentUser.id ? 'You: ' : (chatTab === 'group' ? escapeHtml(lastMsg.senderName) + ': ' : '')}${escapeHtml(lastMsg.text)}` : 'Tap to start chatting'}
+            </p>
+          </div>
+          ${unread ? `<span class="bg-red-500 text-white text-[10px] font-extrabold min-w-[20px] h-[20px] px-1.5 rounded-full flex items-center justify-center shrink-0">${unread}</span>` : ''}
+        </button>`).join('');
+  } else {
+    // OPEN CHAT VIEW (Both Group & Private)
+    selectorBar.classList.add('hidden');
+    dmHeader.classList.remove('hidden');
+    if (dmTitle) {
+      if (chatTab === 'group') {
+        dmTitle.innerText = `${chatTarget} Group Chat`;
+      } else {
+        const peer = state.users.find(u => u.id === chatTarget);
+        dmTitle.innerText = peer ? `${peer.name} (${peer.role})` : 'Private Chat';
+      }
+    }
+    chatList.classList.add('hidden');
+    msgBox.classList.remove('hidden');
+    form.classList.remove('hidden');
+    renderChatMessages();
+  }
 }
 
 function renderChatMessages() {
   const box = document.getElementById('chat-messages-box');
   if (!box || !chatTarget) { if (box) box.innerHTML = `<p class="text-center text-slate-500 py-8">Select a conversation above.</p>`; return; }
   const roomKey = chatTab === 'group' ? `grp_${chatTarget}` : `dm_${[currentUser.id, chatTarget].sort().join('_')}`;
-  const msgs = (state.messages || []).filter(m => m.room === roomKey);
+  if (document.getElementById('chat-drawer')?.classList.contains('chat-open')) markRoomSeen(roomKey);
+  const msgs = getVisibleRoomMessages(roomKey);
   box.innerHTML = !msgs.length ? `<p class="text-center text-slate-500 py-8">No messages yet. Say hi!</p>` : msgs.map(m => {
     const mine = m.senderId === currentUser.id;
     return `<div class="flex flex-col ${mine ? 'items-end' : 'items-start'}"><div class="max-w-[82%] rounded-2xl px-3 py-2 ${mine ? 'bg-purple-700 text-white' : 'bg-purple-100 text-purple-950'}"><div class="flex items-center justify-between gap-2"><p class="text-[9px] font-extrabold opacity-75">${escapeHtml(m.senderName)}${m.sentAt ? ` • ${m.sentAt}` : ''}</p>${mine ? `<button onclick="deleteChatMessage('${m.id}')" class="text-[10px] text-white/75 hover:text-yellow-300 transition" title="Delete message"><i class="fa-solid fa-trash-can"></i></button>` : ''}</div><p class="text-xs leading-snug mt-0.5">${escapeHtml(m.text)}</p></div></div>`;
   }).join('');
   box.scrollTop = box.scrollHeight;
+}
+
+function deleteEntirePrivateChat() {
+  if (!chatTarget) return;
+  const roomKey = chatTab === 'group' ? `grp_${chatTarget}` : `dm_${[currentUser.id, chatTarget].sort().join('_')}`;
+  const label = chatTab === 'group' ? `${chatTarget} Group Chat` : (state.users.find(u => u.id === chatTarget)?.name || 'this user');
+  openConfirmModal({
+    title: 'Clear Chat For You?',
+    message: `Delete all messages in "${label}" from your screen only? Other people will still see their copy.`,
+    confirmText: 'Delete For Me',
+    onConfirm: async () => {
+      const maxMsgTs = (state.messages || [])
+        .filter(m => m.room === roomKey)
+        .reduce((max, m) => Math.max(max, parseInt(String(m.id || '').replace('msg-', '')) || 0), 0);
+      const now = String(Math.max(Date.now(), maxMsgTs));
+      localStorage.setItem(`lq_cleared_${roomKey}_${currentUser.id}`, now);
+      localStorage.setItem(`lq_seen_${roomKey}_${currentUser.id}`, now);
+      chatTarget = '';
+      renderChatDrawer();
+      updateChatBadge();
+    }
+  });
 }
 
 async function sendChatMessage(e) {

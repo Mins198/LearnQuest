@@ -197,15 +197,24 @@
       <button onclick="toggleChatDrawer(false)" class="text-white/90 hover:text-yellow-300 font-bold text-base">✕</button>
     </div>
     <div class="flex border-b border-purple-200 text-[11px] font-extrabold lq-heading">
-      <button onclick="chatTab='group';markChatTabSeen('group');renderChatDrawer()" id="chat-tab-group" class="flex-1 py-2.5 text-purple-900 border-b-2 border-purple-700 flex items-center justify-center gap-1.5">Course Group <span id="chat-group-badge" class="hidden bg-red-500 text-white text-[9px] font-extrabold min-w-[16px] h-[16px] px-1 rounded-full inline-flex items-center justify-center">0</span></button>
-      <button onclick="chatTab='private';markChatTabSeen('private');renderChatDrawer()" id="chat-tab-private" class="flex-1 py-2.5 text-slate-500 flex items-center justify-center gap-1.5">Private <span id="chat-private-badge" class="hidden bg-red-500 text-white text-[9px] font-extrabold min-w-[16px] h-[16px] px-1 rounded-full inline-flex items-center justify-center">0</span></button>
+      <button onclick="chatTab='group';chatTarget='';renderChatDrawer()" id="chat-tab-group" class="flex-1 py-2.5 text-purple-900 border-b-2 border-purple-700 flex items-center justify-center gap-1.5">Course Group <span id="chat-group-badge" class="hidden bg-red-500 text-white text-[9px] font-extrabold min-w-[16px] h-[16px] px-1 rounded-full inline-flex items-center justify-center">0</span></button>
+      <button onclick="chatTab='private';chatTarget='';renderChatDrawer()" id="chat-tab-private" class="flex-1 py-2.5 text-slate-500 flex items-center justify-center gap-1.5">Private <span id="chat-private-badge" class="hidden bg-red-500 text-white text-[9px] font-extrabold min-w-[16px] h-[16px] px-1 rounded-full inline-flex items-center justify-center">0</span></button>
     </div>
-    <div class="p-3 border-b border-purple-100">
-      <input type="text" id="chat-search-input" oninput="renderChatDrawer()" placeholder="Search name..." class="hidden lq-input bg-white text-xs mb-2" />
-      <select id="chat-target-select" onchange="chatTarget=this.value;renderChatMessages()" class="lq-input bg-purple-50 font-bold text-xs"></select>
+    <div id="chat-selector-bar" class="p-3 border-b border-purple-100">
+      <input type="text" id="chat-search-input" oninput="renderChatDrawer()" placeholder="Search..." class="lq-input bg-white text-xs" />
     </div>
+    <div id="chat-dm-header" class="hidden px-3 py-2 border-b border-purple-200 bg-purple-50 flex items-center justify-between">
+      <div class="flex items-center gap-2 min-w-0">
+        <button onclick="chatTarget='';renderChatDrawer()" class="text-purple-900 font-bold text-sm"><i class="fa-solid fa-arrow-left"></i></button>
+        <span id="chat-dm-title" class="lq-heading text-xs font-bold text-purple-950 truncate"></span>
+      </div>
+      <button onclick="deleteEntirePrivateChat()" class="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0">
+        <i class="fa-solid fa-trash-can mr-1"></i>Delete Chat
+      </button>
+    </div>
+    <div id="chat-private-list" class="hidden flex-1 overflow-y-auto custom-scroll p-2 space-y-1.5 text-xs"></div>
     <div id="chat-messages-box" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2 text-xs"></div>
-    <form onsubmit="sendChatMessage(event)" class="p-3 border-t border-purple-200 flex gap-2">
+    <form id="chat-form" onsubmit="sendChatMessage(event)" class="p-3 border-t border-purple-200 flex gap-2">
       <input type="text" id="chat-input" placeholder="Type a message..." class="lq-input bg-purple-50 text-xs flex-1" />
       <button type="submit" class="lq-heading lq-yellow-pill text-purple-950 font-extrabold px-4 py-2 rounded-full text-[10px]">Send</button>
     </form>
