@@ -166,3 +166,34 @@ body.dark-mode #notif-popover { background: #1e293b; border-color: rgba(139,92,2
 }
 #chat-drawer.chat-open { transform: translateX(0); }
 body.dark-mode #chat-drawer { background: #0f172a; color: #f1f5f9; border-left: 1px solid rgba(139,92,246,0.4); }
+
+/* Dark Mode Contrast Fixes */
+body.dark-mode .bg-purple-50,
+body.dark-mode .bg-purple-50\/75,
+body.dark-mode .bg-purple-50\/90,
+body.dark-mode .bg-purple-100,
+body.dark-mode .bg-purple-100\/70,
+body.dark-mode .bg-purple-100\/80,
+body.dark-mode .bg-purple-100\/90,
+body.dark-mode .bg-purple-200,
+body.dark-mode .bg-purple-200\/80,
+body.dark-mode .bg-slate-50,
+body.dark-mode .bg-slate-50\/95 {
+  background-color: rgba(30, 41, 59, 0.92) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(139, 92, 246, 0.35) !important;
+}
+
+body.dark-mode select,
+body.dark-mode select option,
+body.dark-mode input,
+body.dark-mode textarea {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: rgba(139, 92, 246, 0.45) !important;
+}
+
+body.dark-mode .text-emerald-800 {
+  color: #6ee7b7 !important;
+}
+
