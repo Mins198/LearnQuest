@@ -208,7 +208,7 @@ async function initStorageEngine() {
 async function saveState() {
   updateAdminBadge();
   if (isCloud && fsDb) {
-    try { await fsDb.collection('learnquest_system').doc('state').set(JSON.parse(JSON.stringify(state))); return; } catch (_) {}
+    try { await fsDb.collection('learnquest_system').doc('state').set(JSON.parse(JSON.stringify(state))); return; } catch (err) { console.error('Cloud save failed:', err); }
   }
   if (idbFallback) idbFallback.transaction('appState', 'readwrite').objectStore('appState').put(state, 'main');
 }
@@ -724,118 +724,6 @@ function renderAccessory32(accId) {
   return map[accId] || '';
 }
 
-function renderVoxelCharacterSVG(user, widthPx = 115, headOnly = false, overrideGear = null, animateIdle = false) {
-  ensureUserAvatar(user);
-  const isFemale = user.gender === 'female';
-  const isHijab = isFemale && Boolean(user.hijab);
-  const skinObj = SKIN_TONES.find(t => t.id === user.skinTone) || SKIN_TONES[0];
-  const h = HIJAB_COLORS.find(c => c.id === user.hijabColor) || HIJAB_COLORS[0];
-  const hc = HAIR_COLORS.find(c => c.id === user.hairColor) || HAIR_COLORS[0];
-  const eq = overrideGear || user.equippedIds;
-
-  let backLayer = '', frontHeadLayer = '', drapeLayer = '';
-
-  if (isFemale && isHijab) {
-    backLayer = `<rect x="6" y="3" width="20" height="4" fill="${h.shade}"/><rect x="5" y="6" width="22" height="15" fill="${h.base}"/><rect x="4" y="10" width="24" height="10" fill="${h.shade}"/>`;
-    frontHeadLayer = `
-      <rect x="7" y="3" width="18" height="4.5" fill="${h.base}"/><rect x="9" y="3" width="14" height="1.5" fill="${h.light}"/>
-      <rect x="9" y="7.2" width="14" height="1.1" fill="${h.inner}" opacity="0.92"/>
-      <rect x="5.5" y="6" width="3.5" height="14.5" fill="${h.base}"/><rect x="23" y="6" width="3.5" height="14.5" fill="${h.base}"/>
-      <rect x="6.2" y="9" width="1" height="9" fill="${h.light}" opacity="0.7"/><rect x="24.8" y="9" width="1" height="9" fill="${h.light}" opacity="0.7"/>
-      <rect x="8" y="18.8" width="16" height="2.4" fill="${h.base}"/><rect x="10" y="19.8" width="12" height="1.2" fill="${h.shade}"/>
-      <rect x="15.2" y="19.3" width="1.6" height="1.4" fill="#FACC15"/><rect x="15.6" y="19.5" width="0.8" height="0.7" fill="#FEF08A"/>
-    `;
-    drapeLayer = `
-      <rect x="6" y="20" width="20" height="5" fill="${h.base}"/><rect x="8" y="24" width="16" height="4" fill="${h.base}"/>
-      <rect x="10" y="27" width="12" height="2.5" fill="${h.shade}"/><rect x="12" y="29" width="8" height="1.5" fill="${h.shade}"/>
-      <rect x="9" y="21" width="1.2" height="5" fill="${h.light}" opacity="0.6"/><rect x="21.8" y="21" width="1.2" height="5" fill="${h.light}" opacity="0.6"/>
-      <rect x="14" y="21.5" width="4" height="1" fill="${h.light}" opacity="0.5"/>
-    `;
-  } else if (isFemale) {
-    const fStyle = FEMALE_HAIRSTYLES.some(s => s.id === user.hairStyle) ? user.hairStyle : 'f-long';
-    const layers = renderFemaleHairLayers(fStyle, hc, eq);
-    backLayer = layers.back; frontHeadLayer = layers.front; drapeLayer = layers.drape;
-  } else {
-    const mStyle = MALE_HAIRSTYLES.some(s => s.id === user.hairStyle) ? user.hairStyle : 'm-classic';
-    const layers = renderMaleHairLayers(mStyle, hc);
-    backLayer = layers.back; frontHeadLayer = layers.front;
-  }
-
-  // Kaoruko Waguri-inspired gentle, warm sparkling anime face for Female
-  const femaleFaceFeatures = `
-    <!-- Soft gentle eyebrows -->
-    <rect x="9.8" y="9.7" width="3.8" height="0.7" fill="${hc.mid}" opacity="0.85"/>
-    <rect x="18.4" y="9.7" width="3.8" height="0.7" fill="${hc.mid}" opacity="0.85"/>
-    <!-- Left Expressive Sparkling Eye -->
-    <rect x="9.6" y="11.1" width="4.2" height="3.1" fill="#FFFFFF"/>
-    <rect x="10.4" y="11.2" width="3.0" height="2.9" fill="#3E2723"/>
-    <rect x="10.6" y="12.7" width="2.6" height="1.3" fill="#795548"/>
-    <rect x="11.3" y="11.8" width="1.3" height="1.3" fill="#1A0F0A"/>
-    <rect x="10.7" y="11.4" width="1.0" height="1.0" fill="#FFFFFF"/>
-    <rect x="12.5" y="13.2" width="0.6" height="0.6" fill="#FFFFFF" opacity="0.9"/>
-    <rect x="9.3" y="10.8" width="4.7" height="0.7" fill="#1E1410"/>
-    <rect x="9.0" y="11.3" width="0.7" height="0.7" fill="#1E1410"/>
-    <!-- Right Expressive Sparkling Eye -->
-    <rect x="18.2" y="11.1" width="4.2" height="3.1" fill="#FFFFFF"/>
-    <rect x="18.6" y="11.2" width="3.0" height="2.9" fill="#3E2723"/>
-    <rect x="18.8" y="12.7" width="2.6" height="1.3" fill="#795548"/>
-    <rect x="19.4" y="11.8" width="1.3" height="1.3" fill="#1A0F0A"/>
-    <rect x="20.3" y="11.4" width="1.0" height="1.0" fill="#FFFFFF"/>
-    <rect x="18.9" y="13.2" width="0.6" height="0.6" fill="#FFFFFF" opacity="0.9"/>
-    <rect x="18.0" y="10.8" width="4.7" height="0.7" fill="#1E1410"/>
-    <rect x="22.3" y="11.3" width="0.7" height="0.7" fill="#1E1410"/>
-    <!-- Warm rosy cheek blush -->
-    <rect x="9.1" y="14.7" width="2.7" height="1.1" fill="#FB7185" opacity="0.42"/>
-    <rect x="20.2" y="14.7" width="2.7" height="1.1" fill="#FB7185" opacity="0.42"/>
-    <!-- Delicate nose & sweet gentle smile -->
-    <rect x="15.5" y="14.4" width="1.0" height="0.8" fill="${skinObj.shadow}" opacity="0.7"/>
-    <rect x="14.3" y="16.5" width="3.4" height="0.9" fill="#F43F5E"/>
-    <rect x="13.8" y="16.1" width="0.7" height="0.6" fill="#F43F5E" opacity="0.85"/>
-    <rect x="17.5" y="16.1" width="0.7" height="0.6" fill="#F43F5E" opacity="0.85"/>
-    <rect x="14.9" y="16.8" width="2.2" height="0.5" fill="#FDA4AF"/>
-  `;
-
-  const maleFaceFeatures = `
-    <rect x="10" y="10.2" width="4" height="0.9" fill="${hc.dark}"/>
-    <rect x="18" y="10.2" width="4" height="0.9" fill="${hc.dark}"/>
-    <rect x="10" y="11.8" width="4" height="2.4" fill="#FFFFFF"/>
-    <rect x="11.6" y="11.8" width="2.4" height="2.4" fill="#4338CA"/>
-    <rect x="12.2" y="12.4" width="1.2" height="1.2" fill="#0F172A"/>
-    <rect x="11.8" y="12" width="0.8" height="0.8" fill="#FFFFFF"/>
-    <rect x="18" y="11.8" width="4" height="2.4" fill="#FFFFFF"/>
-    <rect x="18" y="11.8" width="2.4" height="2.4" fill="#4338CA"/>
-    <rect x="18.6" y="12.4" width="1.2" height="1.2" fill="#0F172A"/>
-    <rect x="19.4" y="12" width="0.8" height="0.8" fill="#FFFFFF"/>
-    <rect x="15" y="14" width="2" height="1.5" fill="${skinObj.shadow}"/>
-    <rect x="13.5" y="16.5" width="5" height="1.2" fill="${skinObj.deep}"/>
-  `;
-
-  const faceLayer = `
-    <rect x="13" y="19" width="6" height="2" fill="${skinObj.deep}"/>
-    <rect x="8" y="4" width="16" height="16" fill="${skinObj.base}"/>
-    <rect x="8" y="18.5" width="16" height="1.5" fill="${skinObj.shadow}"/>
-    <rect x="8" y="4" width="1" height="16" fill="${skinObj.shadow}" opacity="0.45"/>
-    ${isFemale ? femaleFaceFeatures : maleFaceFeatures}
-    ${frontHeadLayer}
-    ${renderAccessory32(eq.accessories)}
-  `;
-
-  if (headOnly) {
-    return `<svg viewBox="0 0 32 24" width="${widthPx}" height="${widthPx}" class="pixel-art rounded-xl bg-purple-200/80 p-0.5 shadow-inner shrink-0">${backLayer}${faceLayer}</svg>`;
-  }
-
-  return `
-    <svg viewBox="0 0 32 66" width="${widthPx}" height="${Math.round(widthPx * 2)}" class="pixel-art drop-shadow-xl mx-auto ${animateIdle ? 'voxel-idle' : ''}">
-      <ellipse cx="16" cy="64.5" rx="9" ry="1.5" fill="#1E1B4B" opacity="0.22"/>
-      ${backLayer}
-      ${renderLegs32(eq.pants)}
-      ${renderTorso32(eq.clothes, isFemale, skinObj)}
-      ${drapeLayer}
-      ${faceLayer}
-    </svg>
-  `;
-}
-
 function renderItemThumbnailSVG(cat, id) {
   const item = getItemObj(cat, id);
   if (cat === 'Clothes') return `<svg viewBox="2 19 28 24" width="54" height="46" class="pixel-art mx-auto">${renderTorso32(id, item.gender === 'female', SKIN_TONES[0])}</svg>`;
@@ -845,10 +733,20 @@ function renderItemThumbnailSVG(cat, id) {
 }
 
 /* =========================================================
-   4. TWO-COLUMN PDF READER, STUDY GUIDE & QUIZ AI ENGINE
+   4. UNIVERSAL SUBJECT-AWARE DOCUMENT READER, STUDY GUIDE & QUIZ AI ENGINE
    ========================================================= */
 function escapeHtml(s) {
-  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getSubjectFullTitle(subjectCode) {
+  const found = (state.subjects || []).find(s => s.code === subjectCode);
+  return found ? `${found.code} (${found.title})` : String(subjectCode || 'University Course');
 }
 
 function parseCleanJson(rawStr) {
@@ -865,146 +763,69 @@ function parseCleanJson(rawStr) {
   return null;
 }
 
-const INVALID_CONCEPT_WORDS = new Set([
-  'and','or','but','nor','so','yet','for','the','a','an','in','on','at','to','from','by','with','into','of','as',
-  'is','are','was','were','be','been','being','also','that','which','who','this','these','those','it','its','they',
-  'their','them','then','than','when','where','while','how','why','what','if','any','if any','both','each','other',
-  'such','only','own','same','very','can','will','just','should','now','translates','reads','takes','generates',
-  'converts','produces','executes','written','equivalent','program','language','line by line','source','target','input','output','error','messages'
-]);
-
 function stripListPrefix(s) {
   return String(s || '').replace(/^\s*(?:[\u2022\u25CF\u25AA\u25E6\-\*•–—>]+|\(?\d{1,2}\)?[.)]|\(?[a-zA-Z]\)[.)]?|\(?[ivxIVX]{1,4}\)[.)]?)\s+/g, '').trim();
 }
 
-function isValidAcademicTerm(termStr, mat) {
-  const clean = stripListPrefix(termStr).replace(/[:.,;!?]+$/, '').trim();
-  if (!clean || clean.length < 3 || clean.length > 42) return false;
-  const low = clean.toLowerCase();
-  if (INVALID_CONCEPT_WORDS.has(low)) return false;
-  const words = clean.split(/\s+/);
-  if (words.length > 5) return false;
-  if (INVALID_CONCEPT_WORDS.has(words[0].toLowerCase()) || INVALID_CONCEPT_WORDS.has(words[words.length - 1].toLowerCase())) return false;
-  if (!/^[A-Z]/.test(clean)) return false;
-  if (/\b(is|are|was|were|reads|translates|takes|generates|converts|written|into|because|should)\b/i.test(clean)) return false;
-  if (mat && (low === String(mat.title || '').toLowerCase() || low === String(mat.subject || '').toLowerCase())) return false;
-  if (/^(topic|slide|page|chapter|section|lecture|figure|table|example)\s*\d*$/i.test(clean)) return false;
-  return true;
-}
-
-function isCodeOrDiagramArtifact(line) {
+function isSlideBoilerplate(line) {
   const s = String(line || '').trim();
-  if (!s) return true;
-  if (/^(\(if any\)|if any|error messages?|source program|target program|object program|machine code|assembly code|input|output|line by line\.?|translator)$/i.test(s)) return true;
-  if (/\b(Source Program|Target Program|Error Messages|\(If any\))\b/i.test(s) && !/\b(is a|reads|translates|takes|converts|executes|means|refers)\b/i.test(s)) return true;
-  if (/(void\s+main\s*\(|int\s+main\s*\(|printf\s*\(|scanf\s*\(|#include\s*<|System\.out\.|public\s+static\s+void|int\s+[a-z]\s*=\s*\d+)/i.test(s)) return true;
-  if (/^[{}();,\s]+$/.test(s)) return true;
-  return false;
-}
-
-function isTopicOrSlideBoilerplate(line, mat) {
-  const s = String(line || '').trim();
-  if (!s || s.length < 3 || isCodeOrDiagramArtifact(s)) return true;
+  if (!s || s.length < 2) return true;
   const clean = stripListPrefix(s);
   if (!clean) return true;
-  const low = clean.toLowerCase();
-  if (mat && (low === String(mat.title || '').trim().toLowerCase() || low === String(mat.subject || '').trim().toLowerCase())) return true;
-  if (/^(topic|lecture|chapter|week|module|unit|part|slide|page|section)\s*\d+\s*[:\-–.]?\s*$/i.test(clean)) return true;
-  if (/^[a-z]{3}\s?\d{3}\b/i.test(clean) && clean.split(/\s+/).length <= 7 && !/[.!?]$/.test(clean)) return true;
-  if (/^(outline|agenda|table of contents|contents|course outline|overview|introduction|summary|conclusion|references|bibliography|thank you|thanks|q\s*&\s*a|questions\??|any questions\??|learning outcomes?|learning objectives?|universiti sains malaysia|school of computer sciences)$/i.test(clean)) return true;
   if (/^(page|slide)\s*\d+(\s*of\s*\d+)?$/i.test(clean) || /^\d+$/.test(clean)) return true;
+  if (/^(thank you!?|thanks!?|any questions\??|q\s*&\s*a)$/i.test(clean)) return true;
   return false;
 }
 
-function scrubInlineDiagramNoise(text) {
-  return String(text || '')
-    .replace(/\(If any\)/gi, ' ')
-    .replace(/void\s+main\s*\(\s*\)\s*\{?[^.!?]*printf\s*\([^)]*\)\s*;?\s*\}?/gi, ' ')
-    .replace(/\bint\s+[a-z]\s*=\s*\d+\s*(?:,\s*[a-z]\s*=\s*\d+\s*)*(?:,\s*[a-z]\s*)?;\s*[a-z]\s*=\s*[a-z]\s*[+\-*/]\s*[a-z]\s*;/gi, ' ')
-    .replace(/\b(?:Source Program|Target Program|Error Messages|Translator)\b(?:\s+\b(?:Source Program|Target Program|Error Messages|Translator|Compiler|Interpreter|Assembler)\b)+/gi, ' ')
-    .replace(/\b(?:Source Program|Target Program|Error Messages)\b\s*$/gi, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-}
-
-function isTruncatedOrSpliced(str) {
-  const s = String(str || '').trim();
-  if (!s || s.length < 18) return true;
-  if (/\b(a|an|the|as|at|in|on|of|to|for|by|with|into|from|and|or|but|that|which|is|are|be)\s*[.!?]?$/i.test(s)) return true;
-  if (/[a-z]\s+(It|This|They|He|She|We)\s+(is|are|translates|scans|reads|takes|converts|generates|executes|produces|does)\b/.test(s)) return true;
-  return false;
-}
-
-function extractSubjectFromHeading(heading) {
-  const clean = stripListPrefix(heading).replace(/[:\-–.]+$/, '').trim();
-  const ofMatch = clean.match(/^(?:properties|characteristics|features|advantages|disadvantages|benefits|requirements|types|phases|stages|functions|roles|uses|goals|objectives)\s+of\s+(?:a|an|the)?\s*(.+)$/i);
-  return (ofMatch && ofMatch[1].trim().length >= 3) ? ofMatch[1].trim() : clean;
-}
-
-function isSlideHeadingLine(line, mat) {
-  if (isTopicOrSlideBoilerplate(line, mat)) return false;
+function isHeadingCandidate(line) {
   const clean = stripListPrefix(line).replace(/:$/, '').trim();
+  if (!clean || clean.length < 3 || clean.length > 75) return false;
+  if (/[.!?]$/.test(clean)) return false;
+  if (/[=<>+\-*/(){}\[\];]/.test(clean)) return false;
   const words = clean.split(/\s+/);
-  const hasVerb = /\b(is|are|was|were|should|must|can|will|reads|translates|takes|generates|converts|produces|executes|allows|enables|helps|means|refers)\b/i.test(clean);
-  return words.length >= 1 && words.length <= 7 && /^[A-Z]/.test(clean) && !hasVerb && !/[.!?]$/.test(clean);
+  const hasSentenceVerb = /\b(is|are|was|were|should|must|can|will|means|refers|allows|enables|uses|provides|computes|calculates|represents|consists|requires|performs|helps|supports)\b/i.test(clean);
+  return words.length >= 1 && words.length <= 8 && /^[A-Z0-9]/.test(clean) && !hasSentenceVerb;
 }
 
-function isSelfContainedSentence(str, mat) {
-  const s = String(str || '').trim();
-  if (s.length < 22 || s.length > 380 || isTopicOrSlideBoilerplate(s, mat) || isTruncatedOrSpliced(s)) return false;
-  if (/^\d+[.)]\s+/.test(s) || /^[a-zA-Z][.)]\s+/.test(s)) return false;
-  if (/^(and|or|but|nor|so|yet|into|from|to|with|by|because|which|that)\b/i.test(s)) return false;
-  if (/^(It|This|They|These|Those|Such)\s+(is|are|was|were|should|must|can|will|may|has|have|does|do)\b/i.test(s)) return false;
-  if (!/^[A-Z0-9"]/.test(s)) return false;
-  return /\b(is|are|was|were|should|must|can|will|reads|translates|takes|generates|converts|executes|produces|processes|means|refers|allows|enables|uses|provides|computes|calculates|represents|consists|requires|performs|helps|supports|maintains|scans)\b/i.test(s) && s.split(/\s+/).length >= 5;
+function isCompleteFactStatement(str) {
+  const s = stripListPrefix(str).trim();
+  if (s.length < 25 || s.length > 320) return false;
+  if (/[:;]$/.test(s) || /\b(as follows|for example|such as|shown below|given below|following|given as)\s*[.:]?$/i.test(s)) return false;
+  if (/^[{}()\[\];,<>]+/.test(s) || /(<-|==|!=|function\s*\(|printf\s*\(|#include)/i.test(s)) return false;
+  if (/^(It|This|They|These|Those)\s+/i.test(s)) return false;
+  return /\b(is|are|was|were|refers|means|represents|measures|calculates|computes|used|allows|enables|helps|provides|consists|contains|stores|converts|transforms|models|predicts|evaluates|organises|manages|supports)\b/i.test(s) && s.split(/\s+/).length >= 6;
 }
 
-function parseContextAwareSlideStructure(rawLines, mat) {
+function parseUniversalSlideStructure(rawLines, mat) {
   const groupedSections = [];
-  let currentSec = { heading: '', subject: '', points: [] };
+  let currentSec = { heading: mat?.title || 'Core Notes', points: [] };
+  const preservedLines = [];
 
-  const pushResolvedPoint = (rawPt) => {
-    let pt = stripListPrefix(scrubInlineDiagramNoise(rawPt));
-    if (!pt || pt.length < 14 || isTopicOrSlideBoilerplate(pt, mat)) return;
+  for (const raw of rawLines) {
+    const line = String(raw || '').replace(/\s{2,}/g, ' ').trim();
+    if (!line || isSlideBoilerplate(line)) continue;
+    preservedLines.push(line);
+    if (/^---\s*(Slide|Page)\s+\d+\s*---$/i.test(line)) continue;
 
-    if (currentSec.subject && /^(It|This|They|These|Those)\b/.test(pt)) {
-      const isPlural = /^(They|These|Those)\b/.test(pt);
-      pt = pt.replace(/^(It|This|They|These|Those)\b/, currentSec.subject);
-      if (isPlural && !currentSec.subject.endsWith('s')) pt = pt.replace(new RegExp(`^${currentSec.subject}\\s+are\\b`), `${currentSec.subject} is`);
-    }
-
-    if (currentSec.points.length > 0) {
-      const prev = currentSec.points[currentSec.points.length - 1];
-      const prevEndsSent = /[.!?]$/.test(prev);
-      const curContinues = /^(and|or|but|to|into|from|with|by|for|in|on|of|as|that|which|who|where|when|while|because|line\s+by\s+line)\b/i.test(pt) || /^[a-z]/.test(pt);
-      if (!prevEndsSent && curContinues) {
-        currentSec.points[currentSec.points.length - 1] = `${prev} ${pt}`.replace(/\s{2,}/g, ' ').trim();
-        return;
-      }
-    }
-    currentSec.points.push(/[.!?]$/.test(pt) ? pt : pt + '.');
-  };
-
-  for (const line of rawLines) {
-    const cleaned = scrubInlineDiagramNoise(line);
-    if (!cleaned || isTopicOrSlideBoilerplate(cleaned, mat)) continue;
-    if (isSlideHeadingLine(cleaned, mat)) {
+    if (isHeadingCandidate(line)) {
       if (currentSec.points.length > 0) groupedSections.push(currentSec);
-      const cleanH = stripListPrefix(cleaned).replace(/:$/, '').trim();
-      currentSec = { heading: cleanH, subject: extractSubjectFromHeading(cleanH), points: [] };
+      currentSec = { heading: stripListPrefix(line).replace(/:$/, '').trim(), points: [] };
     } else {
-      const subjMatch = stripListPrefix(cleaned).match(/^(?:A|An|The)?\s*([A-Z][a-zA-Z0-9\s-]{2,26}?)\s+(?:is|are|refers to|means|translates|takes|reads)\b/);
-      if (subjMatch && isValidAcademicTerm(subjMatch[1], mat) && !currentSec.subject) currentSec.subject = subjMatch[1].trim();
-      pushResolvedPoint(cleaned);
+      const cleanPt = stripListPrefix(line);
+      if (cleanPt.length >= 3) currentSec.points.push(cleanPt);
     }
   }
   if (currentSec.points.length > 0) groupedSections.push(currentSec);
 
-  const allResolvedSentences = groupedSections.flatMap(g => g.points).filter(s => isSelfContainedSentence(s, mat));
+  const cleanFactSentences = groupedSections
+    .flatMap(g => g.points)
+    .map(p => p.replace(/:\.+$/, ':').trim())
+    .filter(isCompleteFactStatement);
+
   return {
     groupedSections,
-    sentences: allResolvedSentences,
-    prose: groupedSections.map(g => (g.heading ? `## ${g.heading}\n` : '') + g.points.join('\n')).join('\n\n')
+    sentences: cleanFactSentences,
+    prose: preservedLines.join('\n')
   };
 }
 
@@ -1015,7 +836,7 @@ async function extractSpatialDocumentData(blob, fileName, mime, mat) {
     let rawLines = [];
     if ((mime === 'application/pdf' || low.endsWith('.pdf')) && window.pdfjsLib) {
       const pdf = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
-      const maxP = Math.min(pdf.numPages, 30);
+      const maxP = Math.min(pdf.numPages, 40);
 
       const buildLines = (items) => {
         const sorted = [...items].sort((a, b) => {
@@ -1027,7 +848,7 @@ async function extractSpatialDocumentData(blob, fileName, mime, mat) {
         sorted.forEach(item => {
           const txt = String(item.str || '').trim(); if (!txt) return;
           const y = Math.round(item.transform[5]), x = Math.round(item.transform[4]);
-          if (curY !== null && (Math.abs(y - curY) > 6 || (curXEnd !== null && x - curXEnd > 75))) {
+          if (curY !== null && (Math.abs(y - curY) > 6 || (curXEnd !== null && x - curXEnd > 85))) {
             if (curLine.trim()) lines.push(curLine.trim());
             curLine = txt;
           } else curLine += (curLine ? ' ' : '') + txt;
@@ -1043,13 +864,13 @@ async function extractSpatialDocumentData(blob, fileName, mime, mat) {
         const content = await page.getTextContent();
         const items = content.items.filter(it => String(it.str || '').trim().length > 0);
         const midX = vp.width * 0.48;
-        const leftItems = items.filter(it => it.transform[4] < midX - 10);
-        const rightItems = items.filter(it => it.transform[4] >= midX - 10);
+        const leftItems = items.filter(it => it.transform[4] < midX - 12);
+        const rightItems = items.filter(it => it.transform[4] >= midX - 12);
         const sharedRows = leftItems.filter(l => rightItems.some(r => Math.abs(l.transform[5] - r.transform[5]) <= 6)).length;
-        if (leftItems.length >= 4 && rightItems.length >= 4 && sharedRows >= 3) {
-          return [...buildLines(leftItems), ...buildLines(rightItems)];
-        }
-        return buildLines(items);
+        const pageLines = (leftItems.length >= 5 && rightItems.length >= 5 && sharedRows >= 4)
+          ? [...buildLines(leftItems), ...buildLines(rightItems)]
+          : buildLines(items);
+        return [`--- Page ${idx + 1} ---`, ...pageLines];
       }));
       rawLines = pageLinesArr.flat();
     } else if ((low.endsWith('.docx') || (mime && mime.includes('wordprocessingml'))) && window.mammoth) {
@@ -1057,11 +878,11 @@ async function extractSpatialDocumentData(blob, fileName, mime, mat) {
     } else if ((low.endsWith('.pptx') || (mime && mime.includes('presentationml'))) && window.JSZip) {
       const zip = await JSZip.loadAsync(await blob.arrayBuffer());
       const sfs = Object.keys(zip.files).filter(k => /^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]));
-      rawLines = (await Promise.all(sfs.map(async sf => [...(await zip.files[sf].async('text')).matchAll(/<a:t>([^<]+)<\/a:t>/g)].map(m => m[1].trim())))).flat();
-    } else if ((mime && mime.startsWith('text/')) || /\.(txt|md|csv|json|html|py|js|java|c|cpp)$/i.test(low)) {
+      rawLines = (await Promise.all(sfs.map(async (sf, idx) => [`--- Slide ${idx + 1} ---`, ...[...(await zip.files[sf].async('text')).matchAll(/<a:t>([^<]+)<\/a:t>/g)].map(m => m[1].trim())]))).flat();
+    } else if ((mime && mime.startsWith('text/')) || /\.(txt|md|csv|json|html|py|js|java|c|cpp|r)$/i.test(low)) {
       rawLines = (await blob.text()).split(/\n+/);
     }
-    return parseContextAwareSlideStructure(rawLines, mat);
+    return parseUniversalSlideStructure(rawLines, mat);
   } catch (e) { console.warn('Extract note:', e); }
   return { groupedSections: [], sentences: [], prose: mat?.title || '' };
 }
@@ -1075,150 +896,209 @@ async function getCleanMaterialData(mat) {
   return data;
 }
 
+async function getCombinedMaterialsData(mats, scopeTitle, subjectCode) {
+  const validMats = (mats || []).slice(0, 12);
+  const dataList = await Promise.all(validMats.map(async m => ({
+    mat: m,
+    data: await getCleanMaterialData(m)
+  })));
+  const combinedSections = [];
+  const combinedSentences = [];
+  const proseChunks = [];
+
+  dataList.forEach(({ mat, data }) => {
+    const perFileLimit = Math.max(3000, Math.floor(28000 / Math.max(1, dataList.length)));
+    proseChunks.push(`=== MATERIAL (Topic ${mat.topic} - ${mat.category}): ${mat.title} [${mat.fileName}] ===\n${(data.prose || '').slice(0, perFileLimit)}`);
+    (data.groupedSections || []).forEach(sec => combinedSections.push({
+      heading: `[Topic ${mat.topic}] ${sec.heading || mat.title}`,
+      points: sec.points || []
+    }));
+    (data.sentences || []).forEach(s => combinedSentences.push(s));
+  });
+
+  return {
+    groupedSections: combinedSections,
+    sentences: combinedSentences,
+    prose: proseChunks.join('\n\n'),
+    virtualMat: { id: 'combined-' + subjectCode, subject: subjectCode, title: scopeTitle, fileName: `${validMats.length} course file(s)` }
+  };
+}
+
 function warmUpMaterialsInBackground(mats) {
   (mats || []).slice(0, 5).forEach(m => { if (!ramTextCache.has(m.fileId)) getCleanMaterialData(m).catch(() => {}); });
 }
 
+let lastAIErrorReason = '';
+
 async function callVisionAwareAI(mat, cleanProse, promptText) {
+  lastAIErrorReason = '';
   const parts = [];
-  const blob = await getFileBlob(mat.fileId);
-  if (blob && blob.size <= 4.5 * 1024 * 1024) {
-    const low = (mat.fileName || '').toLowerCase();
-    const isPdf = mat.mimeType === 'application/pdf' || low.endsWith('.pdf');
-    const isImg = (mat.mimeType && mat.mimeType.startsWith('image/')) || /\.(png|jpg|jpeg|webp)$/i.test(low);
-    if (isPdf || isImg) {
-      try {
-        const b64 = (await blobToDataURL(blob)).split(',')[1];
-        if (b64) parts.push({ inlineData: { mimeType: isPdf ? 'application/pdf' : (mat.mimeType || 'image/png'), data: b64 } });
-      } catch (_) {}
+  const hasGoodText = String(cleanProse || '').trim().length >= 300;
+
+  // Only attach raw PDF/image if it's an image OR a scanned PDF with almost no extracted text
+  if (mat && mat.fileId) {
+    const blob = await getFileBlob(mat.fileId);
+    if (blob && blob.size <= 4 * 1024 * 1024) {
+      const low = (mat.fileName || '').toLowerCase();
+      const isPdf = mat.mimeType === 'application/pdf' || low.endsWith('.pdf');
+      const isImg = (mat.mimeType && mat.mimeType.startsWith('image/')) || /\.(png|jpg|jpeg|webp)$/i.test(low);
+      if (isImg || (isPdf && !hasGoodText)) {
+        try {
+          const b64 = (await blobToDataURL(blob)).split(',')[1];
+          if (b64) parts.push({ inlineData: { mimeType: isPdf ? 'application/pdf' : (mat.mimeType || 'image/png'), data: b64 } });
+        } catch (_) {}
+      }
     }
   }
   parts.push({ text: promptText });
 
-  const genCfg = { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 6144 };
-  const urls = [AI_PROXY_URL];
+  const genCfg = {
+    responseMimeType: 'application/json',
+    temperature: 0.25,
+    maxOutputTokens: 3500,
+    thinkingConfig: { thinkingBudget: 0 } // Disables slow hidden thinking (3-5x faster)
+  };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000); // 30s timeout
 
-  const controllers = urls.map(() => new AbortController());
-  const timer = setTimeout(() => controllers.forEach(c => c.abort()), 14000);
   try {
-    const winner = await Promise.any(urls.map(async (url, idx) => {
-      const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controllers[idx].signal, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: genCfg }) });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const data = await resp.json();
-      const txt = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
-      if (!txt) throw new Error('Empty');
-      return txt;
-    }));
-    clearTimeout(timer); controllers.forEach(c => c.abort()); return winner;
-  } catch (_) { clearTimeout(timer); return null; }
+    const resp = await fetch(AI_PROXY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: genCfg })
+    });
+    clearTimeout(timer);
+    if (!resp.ok) {
+      const errBody = await resp.text().catch(() => '');
+      lastAIErrorReason = `AI Worker HTTP ${resp.status}${errBody ? ': ' + errBody.slice(0, 140) : ''}`;
+      console.error('AI Proxy HTTP error:', lastAIErrorReason);
+      return null;
+    }
+    const data = await resp.json();
+    const txt = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+    if (!txt) {
+      lastAIErrorReason = 'AI returned an empty response.';
+      console.error('AI empty response:', data);
+      return null;
+    }
+    return txt;
+  } catch (err) {
+    clearTimeout(timer);
+    lastAIErrorReason = err?.name === 'AbortError'
+      ? 'AI request timed out after 30s.'
+      : `Could not reach AI Worker (${err?.message || 'Network error'}).`;
+    console.error('AI request failed:', err);
+    return null;
+  }
 }
 
-function extractVerifiedConceptsFromSentences(sentences, mat) {
+function extractSubjectAgnosticConcepts(matData) {
   const concepts = [], seen = new Set();
-  sentences.forEach(rawSent => {
-    const s = stripListPrefix(rawSent).replace(/^([A-Z][a-zA-Z0-9\s]{2,22}?)\s+(?:A|An|The)\s+\1\s+/i, 'A $1 ').trim();
-    const m = s.match(/^(?:A|An|The)?\s*([A-Z][a-zA-Z0-9\s-]{2,28}?)\s+(?:is\s+(?:also\s+)?(?:a|an|the)?\s*(?:program|translator|software|tool|system|method|process|technique|model|algorithm|phase|component|representation|code)\s*(?:that|which)?|refers to|is defined as|means)\s+(.{15,280})$/i)
-      || s.match(/^([A-Z][a-zA-Z0-9\s-]{2,25}):\s+(.{20,280})$/);
+  const allPts = (matData.groupedSections || []).flatMap(g => g.points || []);
+
+  allPts.forEach(raw => {
+    const s = stripListPrefix(raw).trim();
+    if (s.length < 20 || s.length > 280 || /[:;]$/.test(s)) return;
+    const m = s.match(/^(?:A|An|The)?\s*([A-Z][A-Za-z0-9\s()\/\-]{2,34}?)\s+(?:is defined as|refers to|is a|is an|is the|means|represents|measures)\s+(.{15,240})$/);
     if (m) {
       const term = m[1].replace(/^(A|An|The)\s+/i, '').trim();
-      if (isValidAcademicTerm(term, mat) && !seen.has(term.toLowerCase())) {
-        seen.add(term.toLowerCase());
-        const cleanDef = s.replace(/^([A-Z][a-zA-Z0-9\s-]{2,25}?)\s+(?=(?:A|An|The)\s+)/i, '').trim();
-        concepts.push({ name: term, sentence: /[.!?]$/.test(cleanDef) ? cleanDef : cleanDef + '.', predicate: m[2].replace(/[.!?]+$/, '').trim() });
+      const low = term.toLowerCase();
+      if (term.split(/\s+/).length <= 5 && !/^(it|this|that|they|these|those|example|table|figure|note|dataset|output|input)$/i.test(low) && !seen.has(low)) {
+        seen.add(low);
+        const pred = m[2].replace(/[.!?]+$/, '').trim();
+        if (!/[:;]$/.test(pred) && !/\bas follows$/i.test(pred)) {
+          concepts.push({ name: term, sentence: /[.!?]$/.test(s) ? s : s + '.', predicate: pred });
+        }
       }
     }
   });
   return concepts;
 }
 
-function buildPracticalExamWalkthrough(name, sentence) {
-  const low = (name + ' ' + sentence).toLowerCase();
-  if (low.includes('compiler')) return 'Exam Scenario: When compiling C/C++ (gcc main.c), the Compiler analyzes the entire source file first, reports all compile-time errors together, and outputs a standalone executable before running.';
-  if (low.includes('interpreter')) return 'Exam Scenario: When executing Python/JavaScript, the Interpreter translates and runs one statement at a time—lines before an error still execute until the faulty line halts execution.';
-  if (low.includes('assembler')) return 'Exam Scenario: Converts symbolic Assembly mnemonics (MOV, ADD, JMP) directly into binary Machine Code instructions executed by the CPU.';
-  if (low.includes('intermediate')) return 'Exam Scenario: Sits between the compiler Front-End (machine-independent) and Back-End (machine-dependent), allowing one front-end to target multiple CPU architectures cleanly.';
-  return '';
-}
-
-function sanitizeStudyGuide(guide, mat) {
+function sanitizeStudyGuide(guide) {
   if (!guide || typeof guide !== 'object') return null;
   const validSections = [];
   for (const sec of (guide.sections || [])) {
-    const heading = stripListPrefix(sec.heading || '').replace(/^(?:section|topic|slide|page|chapter)\s*\d+\s*[:\-–.]?\s*/i, '').trim();
-    if (!heading || INVALID_CONCEPT_WORDS.has(heading.toLowerCase())) continue;
-    const explanation = scrubInlineDiagramNoise(sec.detailedExplanation || '');
-    const howItWorks = (sec.stepByStepFlow || []).map(s => stripListPrefix(scrubInlineDiagramNoise(s))).filter(s => s.length >= 14);
-    const keyPoints = (sec.keyPoints || []).map(p => stripListPrefix(scrubInlineDiagramNoise(p))).filter(p => isSelfContainedSentence(p, mat) && p.toLowerCase() !== explanation.toLowerCase());
-    let workedExample = scrubInlineDiagramNoise(sec.workedExample || '');
-    if (/void\s+main|printf/i.test(workedExample) || workedExample.length < 18) workedExample = buildPracticalExamWalkthrough(heading, explanation);
-    if (explanation.length >= 20 || keyPoints.length || howItWorks.length) {
+    const heading = stripListPrefix(sec.heading || '').trim();
+    if (!heading) continue;
+    const explanation = String(sec.detailedExplanation || '').trim();
+    const howItWorks = (sec.stepByStepFlow || []).map(s => String(s || '').trim()).filter(s => s.length >= 6);
+    const keyPoints = (sec.keyPoints || []).map(p => String(p || '').trim()).filter(p => p.length >= 6);
+    const workedExample = String(sec.workedExample || '').trim();
+    if (explanation.length >= 10 || keyPoints.length || howItWorks.length) {
       validSections.push({ heading, detailedExplanation: explanation, stepByStepFlow: howItWorks, keyPoints, workedExample });
     }
   }
   if (!validSections.length) return null;
   return {
-    executiveSummary: scrubInlineDiagramNoise(guide.executiveSummary || ''),
-    learningObjectives: (guide.learningObjectives || []).filter(o => String(o || '').trim().length > 14),
+    executiveSummary: String(guide.executiveSummary || '').trim(),
+    learningObjectives: (guide.learningObjectives || []).map(o => String(o || '').trim()).filter(Boolean),
     sections: validSections,
     comparisonTable: guide.comparisonTable?.headers?.length && guide.comparisonTable?.rows?.length ? guide.comparisonTable : null,
-    terminology: (guide.terminology || []).filter(t => isValidAcademicTerm(t?.term, mat) && String(t?.definition || '').length >= 18),
+    terminology: (guide.terminology || []).filter(t => t?.term && t?.definition),
     examPracticeQuestions: (guide.examPracticeQuestions || []).filter(q => q?.question && q?.modelAnswer),
-    examPitfalls: (guide.examPitfalls || []).filter(p => String(p || '').trim().length > 15),
-    flashcards: (guide.flashcards || []).filter(fc => fc?.question && fc?.answer)
+    examPitfalls: (guide.examPitfalls || []).map(p => String(p || '').trim()).filter(Boolean),
+    flashcards: (guide.flashcards || []).filter(fc => fc?.question && fc?.answer),
+    isFallback: false
   };
 }
 
 function buildExamReadyLocalGuide(matData, mat) {
-  const grouped = matData.groupedSections || [], cleanSents = matData.sentences || [];
-  const concepts = extractVerifiedConceptsFromSentences(cleanSents, mat), sections = [];
+  const grouped = matData.groupedSections || [];
+  const concepts = extractSubjectAgnosticConcepts(matData);
+  const sections = [];
 
   grouped.forEach(g => {
-    const cleanPts = (g.points || []).filter(p => isSelfContainedSentence(p, mat));
+    const cleanPts = (g.points || [])
+      .map(p => p.trim())
+      .filter(p => p.length >= 12 && !/\bas follows\s*:?$/i.test(p));
     if (!cleanPts.length) return;
-    const h = g.heading || concepts.find(c => cleanPts[0].toLowerCase().includes(c.name.toLowerCase()))?.name || `Core Concept ${sections.length + 1}`;
-    sections.push({ heading: h, detailedExplanation: cleanPts[0], stepByStepFlow: [], keyPoints: cleanPts.slice(1, 8), workedExample: buildPracticalExamWalkthrough(h, cleanPts.join(' ')) });
+    sections.push({
+      heading: g.heading || `Section ${sections.length + 1}`,
+      detailedExplanation: cleanPts[0],
+      stepByStepFlow: [],
+      keyPoints: cleanPts.slice(1, 8),
+      workedExample: ''
+    });
   });
 
-  if (!sections.length && concepts.length) {
-    concepts.forEach(c => sections.push({ heading: c.name, detailedExplanation: c.sentence, stepByStepFlow: [], keyPoints: cleanSents.filter(s => s.toLowerCase().includes(c.name.toLowerCase()) && s !== c.sentence).slice(0, 5), workedExample: buildPracticalExamWalkthrough(c.name, c.sentence) }));
-  }
-
   const comparisonTable = concepts.length >= 2 ? {
-    title: `Side-by-Side Exam Comparison (${concepts.slice(0, 4).map(c => c.name).join(' vs. ')})`,
-    headers: ['Concept', 'Core Definition & Role', 'Key Exam Takeaway'],
-    rows: concepts.slice(0, 5).map(c => [c.name, c.sentence, buildPracticalExamWalkthrough(c.name, c.sentence) || `Remember the exact input, mechanism, and output of ${c.name}.`])
+    title: `Key Concept Comparison (${mat?.subject || 'Course Summary'})`,
+    headers: ['Concept / Term', 'Definition & Core Function'],
+    rows: concepts.slice(0, 6).map(c => [c.name, c.sentence])
   } : null;
 
-  const examPracticeQuestions = [];
-  if (concepts.length >= 2) {
-    examPracticeQuestions.push({
-      question: `Compare and contrast ${concepts[0].name} and ${concepts[1].name} in terms of mechanism, input/output, and error handling. [6 Marks]`,
-      modelAnswer: `1. ${concepts[0].name}: ${concepts[0].sentence}\n2. ${concepts[1].name}: ${concepts[1].sentence}\nTip: Explicitly state how each processes input and reports errors to earn full marks.`
-    });
-  }
-  sections.slice(0, 3).forEach(sec => examPracticeQuestions.push({
-    question: `Explain ${sec.heading} and list its key properties or functions covered in the lecture. [5 Marks]`,
-    modelAnswer: `${sec.detailedExplanation}\n${sec.keyPoints.map((p, i) => `${i + 1}. ${p}`).join('\n')}`
+  const examPracticeQuestions = sections.slice(0, 4).map(sec => ({
+    question: `Explain the main concepts and key points of "${sec.heading}" as covered in ${mat?.subject || 'this course'}. [5 Marks]`,
+    modelAnswer: [sec.detailedExplanation, ...sec.keyPoints.slice(0, 4).map((p, i) => `${i + 1}. ${p}`)].join('\n')
   }));
 
   return {
-    executiveSummary: concepts.length >= 2
-      ? `This revision guide covers ${concepts.map(c => c.name).join(', ')} along with every key property, workflow, and distinction required for tests and final exams.`
-      : (cleanSents.slice(0, 3).join(' ') || `Complete final exam study guide for ${mat.title}.`),
-    learningObjectives: sections.slice(0, 4).map(s => `Master the definition, properties, and exam applications of ${s.heading}.`),
-    sections: sections.slice(0, 10),
+    executiveSummary: `Structured revision summary extracted from ${mat?.title || 'course notes'} (${getSubjectFullTitle(mat?.subject)}).`,
+    learningObjectives: sections.slice(0, 4).map(s => `Understand and apply the key principles of ${s.heading}.`),
+    sections: sections.slice(0, 12),
     comparisonTable,
     terminology: concepts.map(c => ({ term: c.name, definition: c.sentence })),
-    examPracticeQuestions: examPracticeQuestions.slice(0, 4),
+    examPracticeQuestions,
     examPitfalls: [
-      'Never write vague one-word answers in structured questions—always include what input is taken and what output is produced.',
-      'Watch for True/False exam traps that swap the properties or roles of two closely related concepts.'
+      'Always define technical terms clearly and show step-by-step working or examples where applicable.',
+      'Distinguish carefully between closely related methods, functions, or formulas covered across topics.'
     ],
-    flashcards: (concepts.length ? concepts.map(c => ({ question: `Define ${c.name} and explain its role.`, answer: c.sentence })) : sections.map(s => ({ question: `What are the key points of ${s.heading}?`, answer: [s.detailedExplanation, ...s.keyPoints.slice(0, 2)].join(' ') }))).slice(0, 6)
+    flashcards: (concepts.length
+      ? concepts.map(c => ({ question: `What is ${c.name}?`, answer: c.sentence }))
+      : sections.map(s => ({ question: `Summarize the key points under ${s.heading}.`, answer: [s.detailedExplanation, ...s.keyPoints.slice(0, 2)].join(' ') }))
+    ).slice(0, 8),
+    isFallback: true
   };
 }
 
 function renderStudyGuideHTML(guide) {
+  const fallbackBanner = guide.isFallback ? `
+    <div class="bg-amber-100 border border-amber-400 text-amber-950 rounded-2xl p-3.5 text-xs font-semibold">
+      <i class="fa-solid fa-triangle-exclamation mr-1.5"></i><strong>Offline Extraction Mode:</strong> Live Gemini AI could not be reached (${escapeHtml(lastAIErrorReason || 'Check Cloudflare Worker GEMINI_API_KEY & gemini-2.5-flash model')}). Showing direct structured notes from your uploaded file(s)—click <strong>Refresh</strong> once your Worker is online.
+    </div>` : '';
+
   const objHtml = (guide.learningObjectives && guide.learningObjectives.length) ? `
     <div class="pt-3 border-t border-white/15">
       <p class="lq-heading text-[10px] text-yellow-300 font-bold mb-1.5">EXAM MASTERY TARGETS</p>
@@ -1231,10 +1111,10 @@ function renderStudyGuideHTML(guide) {
         <span class="lq-heading bg-purple-800 text-yellow-300 text-[10px] font-extrabold px-2.5 py-1 rounded-lg">${idx + 1}</span>
         <h5 class="text-sm font-extrabold text-purple-950">${escapeHtml(sec.heading)}</h5>
       </div>
-      ${sec.detailedExplanation ? `<p class="text-xs text-slate-800 leading-relaxed font-medium">${escapeHtml(sec.detailedExplanation)}</p>` : ''}
-      ${(sec.stepByStepFlow && sec.stepByStepFlow.length) ? `<div class="bg-purple-50/90 border border-purple-200 rounded-xl p-3.5 space-y-1.5"><span class="lq-heading text-[10px] font-extrabold text-purple-900 block">STEP-BY-STEP MECHANISM / WORKFLOW</span>${sec.stepByStepFlow.map((st, si) => `<div class="flex items-start gap-2 text-xs text-purple-950"><span class="font-extrabold text-purple-700">${si + 1}.</span><span>${escapeHtml(st)}</span></div>`).join('')}</div>` : ''}
-      ${(sec.keyPoints && sec.keyPoints.length) ? `<div class="space-y-1.5 pt-1"><span class="lq-heading text-[9px] font-extrabold text-purple-700 uppercase block">Key Properties, Rules &amp; Details</span><ul class="space-y-1.5">${sec.keyPoints.map(pt => `<li class="text-xs text-slate-700 pl-3 border-l-2 border-purple-500 leading-relaxed">${escapeHtml(pt)}</li>`).join('')}</ul></div>` : ''}
-      ${sec.workedExample ? `<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-950 leading-relaxed"><span class="lq-heading text-[10px] font-extrabold text-emerald-800 block mb-1"><i class="fa-solid fa-lightbulb mr-1"></i>PRACTICAL APPLICATION / EXAM SCENARIO</span>${escapeHtml(sec.workedExample)}</div>` : ''}
+      ${sec.detailedExplanation ? `<p class="text-xs text-slate-800 leading-relaxed font-medium whitespace-pre-line">${escapeHtml(sec.detailedExplanation)}</p>` : ''}
+      ${(sec.stepByStepFlow && sec.stepByStepFlow.length) ? `<div class="bg-purple-50/90 border border-purple-200 rounded-xl p-3.5 space-y-1.5"><span class="lq-heading text-[10px] font-extrabold text-purple-900 block">STEP-BY-STEP MECHANISM / WORKFLOW / SYNTAX</span>${sec.stepByStepFlow.map((st, si) => `<div class="flex items-start gap-2 text-xs text-purple-950"><span class="font-extrabold text-purple-700">${si + 1}.</span><span>${escapeHtml(st)}</span></div>`).join('')}</div>` : ''}
+      ${(sec.keyPoints && sec.keyPoints.length) ? `<div class="space-y-1.5 pt-1"><span class="lq-heading text-[9px] font-extrabold text-purple-700 uppercase block">Key Concepts, Formulas &amp; Details</span><ul class="space-y-1.5">${sec.keyPoints.map(pt => `<li class="text-xs text-slate-700 pl-3 border-l-2 border-purple-500 leading-relaxed">${escapeHtml(pt)}</li>`).join('')}</ul></div>` : ''}
+      ${sec.workedExample ? `<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-950 leading-relaxed whitespace-pre-line"><span class="lq-heading text-[10px] font-extrabold text-emerald-800 block mb-1"><i class="fa-solid fa-lightbulb mr-1"></i>PRACTICAL EXAMPLE / CODE / EXAM SCENARIO</span>${escapeHtml(sec.workedExample)}</div>` : ''}
     </div>`).join('');
 
   const compHtml = guide.comparisonTable ? `
@@ -1250,7 +1130,7 @@ function renderStudyGuideHTML(guide) {
 
   const termHtml = (guide.terminology && guide.terminology.length) ? `
     <div class="space-y-2">
-      <h4 class="lq-heading text-xs font-extrabold text-purple-950 uppercase">Must-Memorize Exam Definitions</h4>
+      <h4 class="lq-heading text-xs font-extrabold text-purple-950 uppercase">Must-Memorize Exam Definitions &amp; Functions</h4>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${guide.terminology.map(t => `<div class="bg-white rounded-2xl p-4 border border-purple-200 shadow-sm"><p class="font-extrabold text-xs text-purple-950 mb-1">${escapeHtml(t.term)}</p><p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(t.definition)}</p></div>`).join('')}</div>
     </div>` : '';
 
@@ -1263,19 +1143,53 @@ function renderStudyGuideHTML(guide) {
   const pitHtml = (guide.examPitfalls && guide.examPitfalls.length) ? `<div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-2"><h4 class="lq-heading text-xs font-extrabold text-amber-950 uppercase">Common Exam Traps to Avoid</h4><ul class="list-disc pl-5 space-y-1 text-xs text-amber-950">${guide.examPitfalls.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul></div>` : '';
   const fcHtml = (guide.flashcards && guide.flashcards.length) ? `<div class="space-y-2.5"><h4 class="lq-heading text-xs font-extrabold text-purple-950 uppercase">Active-Recall Flashcards (Click to Flip)</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${guide.flashcards.map((fc, i) => `<div onclick="this.querySelector('.fc-ans').classList.toggle('hidden')" class="bg-purple-100/80 hover:bg-purple-200/70 border border-purple-300 rounded-2xl p-4 cursor-pointer transition shadow-sm"><p class="lq-heading text-[10px] font-bold text-purple-700 mb-1">FLASHCARD #${i + 1}</p><p class="text-xs font-extrabold text-purple-950">${escapeHtml(fc.question)}</p><div class="fc-ans hidden mt-2.5 pt-2.5 border-t border-purple-300 text-xs font-semibold text-emerald-950 bg-emerald-50 rounded-xl p-2.5">${escapeHtml(fc.answer)}</div></div>`).join('')}</div></div>` : '';
 
-  return `<div class="space-y-6 text-left" id="printable-study-notes">${guide.executiveSummary ? `<div class="bg-gradient-to-r from-purple-950 via-purple-900 to-indigo-900 text-white rounded-3xl p-6 shadow-md space-y-3"><span class="lq-heading text-[10px] text-yellow-300 font-extrabold uppercase">CONCEPTUAL OVERVIEW</span><p class="text-xs sm:text-sm text-purple-50 leading-relaxed">${escapeHtml(guide.executiveSummary)}</p>${objHtml}</div>` : ''}<div class="space-y-3">${secHtml}</div>${compHtml}${termHtml}${examQAHtml}${pitHtml}${fcHtml}</div>`;
+  return `<div class="space-y-6 text-left" id="printable-study-notes">${fallbackBanner}${guide.executiveSummary ? `<div class="bg-gradient-to-r from-purple-950 via-purple-900 to-indigo-900 text-white rounded-3xl p-6 shadow-md space-y-3"><span class="lq-heading text-[10px] text-yellow-300 font-extrabold uppercase">CONCEPTUAL OVERVIEW</span><p class="text-xs sm:text-sm text-purple-50 leading-relaxed">${escapeHtml(guide.executiveSummary)}</p>${objHtml}</div>` : ''}<div class="space-y-3">${secHtml}</div>${compHtml}${termHtml}${examQAHtml}${pitHtml}${fcHtml}</div>`;
+}
+
+function buildStudyGuidePrompt(titleLabel, subjectCode, notesContent, isMultiFile = false) {
+  const fullSubj = getSubjectFullTitle(subjectCode);
+  return `You are a senior university professor teaching "${fullSubj}" at Universiti Sains Malaysia (USM). Create a comprehensive, crystal-clear Final Exam Study Guide for "${titleLabel}" based strictly on the uploaded lecture material${isMultiFile ? 's across the course' : ''}.
+
+ADAPT AUTOMATICALLY TO THIS EXACT SUBJECT DOMAIN (${fullSubj}):
+1. Whether this course involves Data Analytics / R / Statistics, Natural Language Processing, Computer Graphics / Math, Programming Languages, Management, or Sustainability—explain every theory, formula, code function, algorithm, framework, and diagram in clear, accurate university-level language.
+2. NEVER copy incomplete slide fragments (like "as follows:") or invent unrelated topics from other courses.
+3. If code snippets, R/Python/SQL commands, or mathematical formulas appear in the notes, explain their exact syntax, parameters, purpose, and output inside "stepByStepFlow" and "workedExample".
+4. Include a side-by-side "comparisonTable" comparing key methods/concepts/functions in the notes, 4-5 realistic "examPracticeQuestions" with full-marks model answers, and 6 active-recall "flashcards".
+
+Return ONLY valid JSON matching this schema:
+{
+  "executiveSummary": "Clear 4-5 sentence big-picture synthesis of what this material covers and how it connects to ${fullSubj}",
+  "learningObjectives": ["Specific exam mastery outcome 1", "Outcome 2", "Outcome 3", "Outcome 4"],
+  "sections": [
+    {
+      "heading": "Topic / Concept Heading",
+      "detailedExplanation": "Thorough, easy-to-understand explanation teaching what it is, why it is used, and how it works",
+      "stepByStepFlow": ["Step 1 / Syntax / Formula: ...", "Step 2: ..."],
+      "keyPoints": ["Complete, self-contained key takeaway 1", "Key takeaway 2"],
+      "workedExample": "Concrete worked example, code walkthrough, or real exam scenario from this subject"
+    }
+  ],
+  "comparisonTable": { "title": "Side-by-Side Exam Comparison", "headers": ["Method / Concept", "Purpose / Definition", "Key Characteristics / Syntax", "When to Use in Exams"], "rows": [["...","...","...","..."]] },
+  "terminology": [{"term": "Key Term / Function / Metric", "definition": "Clear, exam-ready definition"}],
+  "examPracticeQuestions": [{"question": "Structured University Exam Question [Marks]", "modelAnswer": "Step-by-step full-marks model answer"}],
+  "examPitfalls": ["Common student mistake or exam trap specific to this topic"],
+  "flashcards": [{"question": "Active-recall question", "answer": "Concise, accurate answer"}]
+}
+
+Uploaded Course Material Content:
+${notesContent.slice(0, 12000)}`;
 }
 
 async function summarizeMaterialForStudent(matId, forceRefresh = false) {
   const mat = state.materials.find(m => m.id === matId); if (!mat) return;
   recordRecentItem({ type: 'material', id: mat.id, subject: mat.subject, title: mat.title });
-  const cacheKey = `${mat.id}__FINAL_EXAM_GUIDE`;
+  const cacheKey = `${mat.id}__FINAL_EXAM_GUIDE_V2`;
 
   openModal(`
     <div class="space-y-4">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
-          <span class="text-[10px] font-extrabold uppercase text-purple-700">${escapeHtml(mat.subject)} • Final Exam Study Guide</span>
+          <span class="text-[10px] font-extrabold uppercase text-purple-700">${escapeHtml(getSubjectFullTitle(mat.subject))} • Topic ${mat.topic} Study Guide</span>
           <h3 class="lq-heading text-sm font-bold text-purple-950">${escapeHtml(mat.title)}</h3>
         </div>
         <div class="flex items-center gap-2">
@@ -1288,7 +1202,7 @@ async function summarizeMaterialForStudent(matId, forceRefresh = false) {
       <div id="ai-sum-box" class="bg-slate-50/95 rounded-3xl p-5 text-xs text-slate-800 border border-purple-300 max-h-[72vh] overflow-y-auto custom-scroll">
         <div class="text-center py-10 space-y-2 animate-pulse">
           <p class="lq-heading text-xs font-extrabold text-purple-900">Generating Complete Final Exam Study Guide...</p>
-          <p class="text-xs text-slate-600">Analysing concepts, comparisons, examples, and exam Q&amp;As from "${escapeHtml(mat.fileName)}"...</p>
+          <p class="text-xs text-slate-600">Deeply analysing slides, formulas, code &amp; concepts from "${escapeHtml(mat.fileName)}"...</p>
         </div>
       </div>
     </div>
@@ -1301,41 +1215,67 @@ async function summarizeMaterialForStudent(matId, forceRefresh = false) {
   }
 
   const matData = await getCleanMaterialData(mat);
-  const promptText = `You are a university professor creating a complete, thorough Final Exam Study Guide for "${mat.title}" (${mat.subject}) so a student can deeply understand every part of the uploaded material.
-
-STRICT QUALITY RULES:
-1. Explain every concept, property, mechanism, and comparison in clear, complete, grammatically finished sentences—never cut sentences short or merge two table columns together.
-2. NEVER output bare fragments ("1. It should be easy to produce.") or unresolved pronouns ("It", "This", "They"). Always name the exact concept.
-3. Include a side-by-side "comparisonTable" when 2+ concepts are compared, plus 3-4 structured "examPracticeQuestions" with full-marks model answers and 4-6 active-recall "flashcards".
-
-Return ONLY valid JSON:
-{
-  "executiveSummary": "4-5 sentence clear overview of the entire material",
-  "learningObjectives": ["Outcome 1", "Outcome 2", "Outcome 3"],
-  "sections": [
-    {
-      "heading": "Clean Concept Name",
-      "detailedExplanation": "Rich multi-sentence explanation teaching what it is, how it works, and why it matters",
-      "stepByStepFlow": ["Step 1: ...", "Step 2: ...", "Step 3: ..."],
-      "keyPoints": ["Complete self-contained detail 1", "Complete self-contained detail 2"],
-      "workedExample": "Concrete real-world example or exam scenario"
-    }
-  ],
-  "comparisonTable": { "title": "Side-by-Side Exam Comparison", "headers": ["Concept", "Core Role", "Key Properties", "Exam Distinction"], "rows": [["...","...","...","..."]] },
-  "terminology": [{"term": "Technical Term", "definition": "Complete exam-ready definition"}],
-  "examPracticeQuestions": [{"question": "Structured Exam Question [Marks]", "modelAnswer": "Full-marks model answer"}],
-  "examPitfalls": ["Specific exam trap to avoid"],
-  "flashcards": [{"question": "Active-recall question", "answer": "Complete answer"}]
-}
-
-Structured Material Content:
-${matData.prose.slice(0, 18000)}`;
-
+  const promptText = buildStudyGuidePrompt(mat.title, mat.subject, matData.prose, false);
   const aiRaw = await callVisionAwareAI(mat, matData.prose, promptText);
-  let guideObj = sanitizeStudyGuide(parseCleanJson(aiRaw), mat);
+  let guideObj = sanitizeStudyGuide(parseCleanJson(aiRaw));
   if (!guideObj) guideObj = buildExamReadyLocalGuide(matData, mat);
 
-  ramStudyNoteCache.set(cacheKey, guideObj);
+  if (!guideObj.isFallback) ramStudyNoteCache.set(cacheKey, guideObj);
+  const box = document.getElementById('ai-sum-box');
+  if (box) box.innerHTML = renderStudyGuideHTML(guideObj);
+}
+
+async function summarizeSubjectForStudent(subjectCode, topicNum = null, forceRefresh = false) {
+  const mats = state.materials
+    .filter(m => m.subject === subjectCode && (topicNum === null || Number(m.topic) === Number(topicNum)))
+    .sort((a, b) => Number(a.topic) - Number(b.topic));
+
+  if (!mats.length) {
+    return alert(`No uploaded study materials found for ${subjectCode}${topicNum ? ' Topic ' + topicNum : ''} yet.`);
+  }
+
+  const scopeTitle = topicNum
+    ? `${subjectCode} Topic ${topicNum} — Complete Topic Revision Guide (${mats.length} File${mats.length === 1 ? '' : 's'})`
+    : `${subjectCode} — Overall Subject Final Exam Master Guide (${mats.length} File${mats.length === 1 ? '' : 's'})`;
+  const cacheKey = `SUBJ_GUIDE__${subjectCode}__${topicNum || 'ALL'}__${mats.map(m => m.id).join('_')}`;
+
+  openModal(`
+    <div class="space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase text-purple-700">${escapeHtml(getSubjectFullTitle(subjectCode))} • Master Study Guide</span>
+          <h3 class="lq-heading text-sm font-bold text-purple-950">${escapeHtml(scopeTitle)}</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="summarizeSubjectForStudent('${subjectCode}', ${topicNum === null ? 'null' : Number(topicNum)}, true)" class="bg-purple-100 hover:bg-purple-200 text-purple-900 text-[10px] font-bold px-3 py-1.5 rounded-full"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
+          <button onclick="copyStudyNotesText()" class="bg-purple-100 hover:bg-purple-200 text-purple-900 text-[10px] font-bold px-3 py-1.5 rounded-full">Copy Notes</button>
+          <button onclick="printStudyNotes()" class="bg-amber-300 hover:bg-amber-400 text-purple-950 text-[10px] font-extrabold px-3 py-1.5 rounded-full">Print / PDF</button>
+          <button onclick="closeModal()" class="font-bold text-lg ml-1">✕</button>
+        </div>
+      </div>
+      <div id="ai-sum-box" class="bg-slate-50/95 rounded-3xl p-5 text-xs text-slate-800 border border-purple-300 max-h-[72vh] overflow-y-auto custom-scroll">
+        <div class="text-center py-10 space-y-2 animate-pulse">
+          <p class="lq-heading text-xs font-extrabold text-purple-900">Synthesising Overall ${escapeHtml(subjectCode)} Final Exam Guide...</p>
+          <p class="text-xs text-slate-600">Combining ${mats.length} uploaded material(s) across ${topicNum ? 'Topic ' + topicNum : 'all topics'}...</p>
+        </div>
+      </div>
+    </div>
+  `);
+
+  if (!forceRefresh && ramStudyNoteCache.has(cacheKey)) {
+    const box = document.getElementById('ai-sum-box');
+    if (box) box.innerHTML = renderStudyGuideHTML(ramStudyNoteCache.get(cacheKey));
+    return;
+  }
+
+  const combined = await getCombinedMaterialsData(mats, scopeTitle, subjectCode);
+  const promptText = buildStudyGuidePrompt(scopeTitle, subjectCode, combined.prose, true);
+  const singleMatForVision = mats.length === 1 ? mats[0] : null;
+  const aiRaw = await callVisionAwareAI(singleMatForVision, combined.prose, promptText);
+  let guideObj = sanitizeStudyGuide(parseCleanJson(aiRaw));
+  if (!guideObj) guideObj = buildExamReadyLocalGuide(combined, combined.virtualMat);
+
+  if (!guideObj.isFallback) ramStudyNoteCache.set(cacheKey, guideObj);
   const box = document.getElementById('ai-sum-box');
   if (box) box.innerHTML = renderStudyGuideHTML(guideObj);
 }
@@ -1352,40 +1292,29 @@ function printStudyNotes() {
   win.document.close(); win.print();
 }
 
-function isCleanQuizPrompt(promptStr) {
-  const p = String(promptStr || '').trim();
-  if (p.length < 22) return false;
-  const stmt = p.replace(/^True\s+or\s+False\s*[:\-–]?\s*/i, '').trim();
-  if (/^\d+[.)]\s+/.test(stmt) || /^[a-zA-Z][.)]\s+/.test(stmt)) return false;
-  if (/^(It|This|They|These|Those|Such)\s+(is|are|was|were|should|must|can|will|may|has|have|does|do)\b/i.test(stmt)) return false;
-  if (isTruncatedOrSpliced(stmt)) return false;
-  return true;
-}
-
-function isCleanQuizAnswerOrOption(str, isShortAnswer = false) {
-  const s = String(str || '').trim();
-  if (!s || INVALID_CONCEPT_WORDS.has(s.toLowerCase())) return false;
-  if (!isShortAnswer && s.split(/\s+/).length >= 5 && isTruncatedOrSpliced(s)) return false;
-  return true;
-}
-
 function normalizeAndValidateQuizArray(rawArr, matData, mat, qCount) {
   if (!Array.isArray(rawArr) || !rawArr.length) return buildHighQualityExamQuiz(matData, mat, qCount);
   const valid = [];
   for (const item of rawArr) {
     const type = ['MCQ', 'TF', 'SA'].includes(item.type) ? item.type : 'MCQ';
-    const prompt = scrubInlineDiagramNoise(item.prompt || '').replace(/^(True\s+or\s+False\s*[:\-–]?\s*)\d+[.)]\s+/i, '$1');
-    let ans = stripListPrefix(scrubInlineDiagramNoise(item.answer || ''));
-    const explanation = scrubInlineDiagramNoise(item.explanation || '');
+    const prompt = String(item.prompt || '').trim();
+    let ans = String(item.answer || '').trim();
+    const explanation = String(item.explanation || '').trim();
     const aliases = Array.isArray(item.aliases) ? item.aliases.map(a => String(a).trim()).filter(Boolean) : [];
-    if (!isCleanQuizPrompt(prompt) || !isCleanQuizAnswerOrOption(ans, type === 'SA')) continue;
+    if (prompt.length < 10 || !ans || /\bas follows\s*:?\.?$/i.test(ans)) continue;
 
     if (type === 'MCQ') {
-      let opts = Array.isArray(item.options) ? item.options.map(o => stripListPrefix(scrubInlineDiagramNoise(o))).filter(o => isCleanQuizAnswerOrOption(o, false)) : [];
+      let opts = Array.isArray(item.options)
+        ? item.options.map(o => String(o || '').replace(/^[A-D][.)]\s*/i, '').trim()).filter(o => o && !/\bas follows\s*:?\.?$/i.test(o))
+        : [];
       if (/^[A-D]$/i.test(ans) && opts.length >= 4) ans = opts[ans.toUpperCase().charCodeAt(0) - 65];
+      ans = ans.replace(/^[A-D][.)]\s*/i, '').trim();
       const exact = opts.find(o => o.toLowerCase() === ans.toLowerCase());
-      if (exact) ans = exact; else if (opts.length >= 3) opts = [ans, ...opts.slice(0, 3)]; else continue;
-      opts = [...new Set(opts)]; if (!opts.includes(ans)) opts[0] = ans;
+      if (exact) ans = exact;
+      else if (opts.length >= 3) opts = [ans, ...opts.slice(0, 3)];
+      else continue;
+      opts = [...new Set(opts)];
+      if (!opts.includes(ans)) opts[0] = ans;
       if (opts.length < 2) continue;
       valid.push({ type: 'MCQ', prompt, options: opts, answer: ans, explanation });
     } else if (type === 'TF') {
@@ -1394,60 +1323,90 @@ function normalizeAndValidateQuizArray(rawArr, matData, mat, qCount) {
       valid.push({ type: 'SA', prompt, options: [], answer: ans, aliases, explanation });
     }
   }
-  return valid.length >= Math.min(2, qCount) ? valid.slice(0, qCount) : buildHighQualityExamQuiz(matData, mat, qCount);
+  return valid.length ? valid.slice(0, qCount) : buildHighQualityExamQuiz(matData, mat, qCount);
 }
 
 function buildHighQualityExamQuiz(matData, mat, qCount) {
-  const grouped = matData.groupedSections || [];
-  const cleanSents = (matData.sentences || []).filter(s => isSelfContainedSentence(s, mat) && !isTruncatedOrSpliced(s));
-  const concepts = extractVerifiedConceptsFromSentences(cleanSents, mat);
+  const concepts = extractSubjectAgnosticConcepts(matData);
+  const cleanSents = (matData.sentences || []).filter(isCompleteFactStatement);
+  const headings = [...new Set((matData.groupedSections || []).map(g => g.heading).filter(h => h && h.length >= 3 && h.length <= 45))];
   const questions = [];
-  const distractorPool = ['Linker', 'Loader', 'Preprocessor', 'Macro Processor', 'Garbage Collector', 'Symbol Table Manager'];
 
   concepts.forEach(c => {
-    if (questions.length >= qCount || isTruncatedOrSpliced(c.sentence)) return;
-    const peers = concepts.filter(x => x.name !== c.name).map(x => x.name);
-    const distractors = [...peers, ...distractorPool.filter(d => !peers.includes(d) && d.toLowerCase() !== c.name.toLowerCase())].slice(0, 3);
-    questions.push({ type: 'MCQ', prompt: `Which concept or component is accurately described as ${c.predicate}?`, options: [c.name, ...distractors].sort(() => Math.random() - 0.5), answer: c.name, explanation: c.sentence });
+    if (questions.length >= qCount) return;
+    const peerPool = [
+      ...concepts.filter(x => x.name.toLowerCase() !== c.name.toLowerCase()).map(x => x.name),
+      ...headings.filter(h => h.toLowerCase() !== c.name.toLowerCase())
+    ];
+    const uniqueDistractors = [...new Set(peerPool)].slice(0, 3);
+    if (uniqueDistractors.length >= 3) {
+      questions.push({
+        type: 'MCQ',
+        prompt: `In ${mat?.subject || 'this topic'}, which term or concept refers to ${c.predicate}?`,
+        options: [c.name, ...uniqueDistractors].sort(() => Math.random() - 0.5),
+        answer: c.name,
+        explanation: c.sentence
+      });
+    }
   });
 
-  grouped.forEach(g => {
-    if (questions.length >= qCount || !g.subject || g.points.length < 2) return;
-    const validPt = g.points.find(p => isSelfContainedSentence(p, mat) && !isTruncatedOrSpliced(p));
-    if (!validPt) return;
-    questions.push({
-      type: 'MCQ',
-      prompt: `Which of the following statements is TRUE regarding ${g.subject}?`,
-      options: [
-        validPt,
-        `${g.subject} completely eliminates the need for syntax verification or error checking.`,
-        `${g.subject} can only operate on raw hardware voltage signals without translation.`,
-        `${g.subject} prevents programs from ever being compiled or executed on standard CPUs.`
-      ].sort(() => Math.random() - 0.5),
-      answer: validPt,
-      explanation: `According to the lecture notes on ${g.heading || g.subject}: ${validPt}`
-    });
+  const secsWithFacts = (matData.groupedSections || [])
+    .map(g => ({ heading: g.heading, fact: (g.points || []).find(isCompleteFactStatement) }))
+    .filter(x => x.heading && x.fact);
+
+  secsWithFacts.forEach((sec, idx) => {
+    if (questions.length >= qCount) return;
+    const otherFacts = secsWithFacts.filter((_, j) => j !== idx).map(x => x.fact);
+    if (otherFacts.length >= 3) {
+      const opts = [sec.fact, ...otherFacts.slice(0, 3)].sort(() => Math.random() - 0.5);
+      questions.push({
+        type: 'MCQ',
+        prompt: `According to the lecture notes, which statement accurately describes "${sec.heading}"?`,
+        options: opts,
+        answer: sec.fact,
+        explanation: `Under ${sec.heading}: ${sec.fact}`
+      });
+    }
   });
 
   concepts.forEach((c, idx) => {
     if (questions.length >= qCount || concepts.length < 2) return;
-    const other = concepts[(idx + 1) % concepts.length], makeFalse = idx % 2 === 0;
-    const stmt = makeFalse ? `${c.name} is defined as a mechanism that ${other.predicate}.` : c.sentence;
-    if (isCleanQuizPrompt(`True or False: ${stmt}`)) {
-      questions.push({ type: 'TF', prompt: `True or False: ${stmt}`, options: ['True', 'False'], answer: makeFalse ? 'False' : 'True', explanation: makeFalse ? `False — ${c.sentence} (Whereas ${other.sentence})` : `True — ${c.sentence}` });
-    }
+    const other = concepts[(idx + 1) % concepts.length];
+    const makeFalse = idx % 2 === 0;
+    const stmt = makeFalse ? `${c.name} refers to ${other.predicate}.` : c.sentence;
+    questions.push({
+      type: 'TF',
+      prompt: `True or False: ${stmt}`,
+      options: ['True', 'False'],
+      answer: makeFalse ? 'False' : 'True',
+      explanation: makeFalse ? `False — ${c.sentence}` : `True — ${c.sentence}`
+    });
   });
 
   concepts.forEach(c => {
     if (questions.length >= qCount) return;
-    questions.push({ type: 'SA', prompt: `Name the specific concept or translator that ${c.predicate}:`, options: [], answer: c.name, aliases: [], explanation: c.sentence });
+    questions.push({
+      type: 'SA',
+      prompt: `State the exact term in ${mat?.subject || 'the notes'} that refers to ${c.predicate}:`,
+      options: [],
+      answer: c.name,
+      aliases: [],
+      explanation: c.sentence
+    });
   });
 
   for (let i = 0; i < cleanSents.length && questions.length < qCount; i++) {
     const s = cleanSents[i];
-    if (!isCleanQuizPrompt(`True or False: ${s}`) || questions.some(q => q.explanation === s)) continue;
-    questions.push({ type: 'TF', prompt: `True or False: ${s}`, options: ['True', 'False'], answer: 'True', explanation: s });
+    if (questions.some(q => q.explanation === s)) continue;
+    questions.push({
+      type: 'TF',
+      prompt: `True or False: ${s}`,
+      options: ['True', 'False'],
+      answer: 'True',
+      explanation: s
+    });
   }
+
   return questions.slice(0, qCount);
 }
 
@@ -2237,11 +2196,16 @@ function renderMaterialsView() {
 
   // STEP 2: Topic Folders (TOPIC 1 to TOPIC 6, matching Quizzes layout)
   if (!activeMaterialTopic) {
+    const subjMatCount = state.materials.filter(m => m.subject === activeMaterialSubject).length;
     vp.innerHTML = `
       <div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto min-h-[420px]">
-        <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
           <button onclick="activeMaterialSubject=null;activeMaterialTopic=null;renderMaterialsView()" class="lq-heading text-sm font-bold text-purple-900"><i class="fa-solid fa-arrow-left mr-2"></i>${activeMaterialSubject} Topics</button>
-          <button onclick="openUploadMaterialModal('${activeMaterialSubject}', 1)" class="lq-heading lq-yellow-pill px-5 py-2 rounded-full text-xs font-extrabold text-purple-950">+ Upload File</button>
+          <div class="flex flex-wrap items-center gap-2">
+            ${subjMatCount > 0 ? `<button onclick="summarizeSubjectForStudent('${activeMaterialSubject}', null)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-extrabold px-4 py-2 rounded-full shadow-sm"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Overall ${activeMaterialSubject} Exam Guide (${subjMatCount})</button>` : ''}
+            ${(currentUser.role === 'Lecturer' && subjMatCount > 0) ? `<button onclick="openAIQuizGeneratorModal('', '${activeMaterialSubject}', 'ALL')" class="bg-amber-300 hover:bg-amber-400 text-purple-950 text-[10px] font-extrabold px-4 py-2 rounded-full shadow-sm"><i class="fa-solid fa-bolt mr-1"></i>Overall ${activeMaterialSubject} AI Quiz</button>` : ''}
+            <button onclick="openUploadMaterialModal('${activeMaterialSubject}', 1)" class="lq-heading lq-yellow-pill px-5 py-2 rounded-full text-xs font-extrabold text-purple-950">+ Upload File</button>
+          </div>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-6">
           ${[1, 2, 3, 4, 5, 6].map(t => `
@@ -2345,7 +2309,13 @@ async function submitMaterialUpload(e) {
     await awardStudentOnly(15, 15); await saveState(); closeModal(); activeMaterialSubject = subj; activeMaterialTopic = newMat.topic; activeMaterialCategory = 'ALL'; renderMaterialsView();
   } catch (err) { alert(err.message); document.getElementById('mat-upload-progress').classList.add('hidden'); document.getElementById('mat-upload-btn').disabled = false; }
 }
-async function downloadUploadedFile(fid, name) { const b = await getFileBlob(fid); if (!b) return alert('File not found.'); const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+async function downloadUploadedFile(fid, name) {
+  const b = await getFileBlob(fid);
+  if (!b) return alert('File not found.');
+  const u = URL.createObjectURL(b), a = document.createElement('a');
+  a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 10000);
+}
 async function previewUploadedFile(fid, name, mime) {
   const b = await getFileBlob(fid); if (!b) return alert('File not found.'); const u = URL.createObjectURL(b);
   let body = `<p class="text-xs text-center py-8 font-bold">Click Download below to open ${escapeHtml(name)}.</p>`;
@@ -2660,44 +2630,46 @@ function renderQuizzesView() {
   updateTimerDisplay();
 }
 
-function openAIQuizGeneratorModal(preId = '') {
+function openAIQuizGeneratorModal(preId = '', preSubj = '', preTopic = '') {
   if (currentUser.role !== 'Lecturer') return;
   const enrolled = currentUser.enrolled || [];
   if (!enrolled.length) return alert('Please enrol in at least one subject under Subject Enrolment first.');
   const preMat = preId ? state.materials.find(m => m.id === preId) : null;
-  const initSubj = (preMat && enrolled.includes(preMat.subject)) ? preMat.subject : enrolled[0];
-  const initTopic = preMat ? preMat.topic : 1;
+  const initSubj = (preMat && enrolled.includes(preMat.subject))
+    ? preMat.subject
+    : (preSubj && enrolled.includes(preSubj) ? preSubj : enrolled[0]);
+  const initTopic = preMat ? String(preMat.topic) : (preTopic ? String(preTopic) : 'ALL');
 
   openModal(`
     <div class="space-y-4 max-w-xl mx-auto">
       <div class="flex justify-between items-center">
         <h3 class="lq-heading text-base font-bold text-purple-900"><i class="fa-solid fa-bolt text-amber-500 mr-1.5"></i>AI Exam Quiz Builder</h3>
-        <span class="bg-green-100 text-green-900 text-[10px] font-bold px-2.5 py-1 rounded-full">Enrolled Subjects Only</span>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="text-xs font-bold text-purple-900">1. Choose Subject</label>
           <select id="ai-subj-filter" onchange="filterAIMaterialList()" class="lq-input bg-white font-bold mt-1">
-            ${enrolled.map(c => `<option value="${c}" ${c === initSubj ? 'selected' : ''}>${c}</option>`).join('')}
+            ${enrolled.map(c => `<option value="${c}" ${c === initSubj ? 'selected' : ''}>${escapeHtml(getSubjectFullTitle(c))}</option>`).join('')}
           </select>
         </div>
         <div>
-          <label class="text-xs font-bold text-purple-900">2. Choose Topic</label>
+          <label class="text-xs font-bold text-purple-900">2. Choose Scope / Topic</label>
           <select id="ai-topic-filter" onchange="filterAIMaterialList()" class="lq-input bg-white font-bold mt-1">
-            ${[1,2,3,4,5,6].map(t => `<option value="${t}" ${t == initTopic ? 'selected' : ''}>Topic ${t}</option>`).join('')}
+            <option value="ALL" ${initTopic === 'ALL' ? 'selected' : ''}>All Topics (Overall Subject)</option>
+            ${[1,2,3,4,5,6].map(t => `<option value="${t}" ${String(t) === initTopic ? 'selected' : ''}>Topic ${t}</option>`).join('')}
           </select>
         </div>
       </div>
       <div>
-        <label class="text-xs font-bold text-purple-900">3. Source Material (Filtered by Subject &amp; Topic)</label>
-        <select id="ai-mat-id" onchange="getCleanMaterialData(state.materials.find(x=>x.id===this.value))" class="lq-input bg-white font-bold mt-1"></select>
+        <label class="text-xs font-bold text-purple-900">3. Source Material(s)</label>
+        <select id="ai-mat-id" class="lq-input bg-white font-bold mt-1"></select>
       </div>
       <div class="grid grid-cols-3 gap-2.5">
         <div><label class="text-[11px] font-bold text-purple-900">4. Questions</label><select id="ai-q-count" class="lq-input bg-white font-bold mt-1"><option value="5" selected>5 Questions</option><option value="8">8 Questions</option><option value="10">10 Questions</option><option value="15">15 Questions</option></select></div>
         <div><label class="text-[11px] font-bold text-purple-900">5. Exam Level</label><select id="ai-q-diff" class="lq-input bg-white font-bold mt-1"><option value="Mid-Semester Test">Mid-Sem Test</option><option value="University Final Exam" selected>Final Exam</option><option value="Scenario & Application">Scenario / Applied</option></select></div>
         <div><label class="text-[11px] font-bold text-purple-900">6. Format</label><select id="ai-q-mix" class="lq-input bg-white font-bold mt-1"><option value="Balanced Mix" selected>MCQ + TF + SA</option><option value="MCQ Only">MCQ Only</option><option value="MCQ and TF">MCQ + True/False</option></select></div>
       </div>
-      <div id="ai-gen-status" class="hidden bg-purple-100 text-purple-950 p-3 rounded-2xl text-xs font-bold text-center animate-pulse">Generating verified exam questions...</div>
+      <div id="ai-gen-status" class="hidden bg-purple-100 text-purple-950 p-3 rounded-2xl text-xs font-bold text-center animate-pulse">Analysing subject materials with AI &amp; generating exam questions...</div>
       <div class="flex justify-end gap-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white text-xs font-bold">Cancel</button>
         <button id="ai-gen-btn" onclick="runMaterialToQuiz()" class="lq-heading lq-yellow-pill px-6 py-2.5 rounded-full text-xs font-extrabold">Generate Exam Quiz</button>
@@ -2709,29 +2681,45 @@ function openAIQuizGeneratorModal(preId = '') {
 
 function filterAIMaterialList(preId = '') {
   const subj = document.getElementById('ai-subj-filter')?.value;
-  const topic = parseInt(document.getElementById('ai-topic-filter')?.value);
+  const topicVal = document.getElementById('ai-topic-filter')?.value;
   const sel = document.getElementById('ai-mat-id');
   const btn = document.getElementById('ai-gen-btn');
   if (!sel) return;
-  const matches = state.materials.filter(m => m.subject === subj && Number(m.topic) === topic);
+
+  const matches = state.materials.filter(m =>
+    m.subject === subj && (topicVal === 'ALL' || Number(m.topic) === parseInt(topicVal))
+  );
+
   if (!matches.length) {
-    sel.innerHTML = `<option value="">No materials uploaded for ${subj} Topic ${topic}</option>`;
+    sel.innerHTML = `<option value="">No materials uploaded for ${subj}${topicVal === 'ALL' ? '' : ' Topic ' + topicVal}</option>`;
     if (btn) btn.disabled = true;
     return;
   }
   if (btn) btn.disabled = false;
-  sel.innerHTML = matches.map(m => `<option value="${m.id}" ${m.id === preId ? 'selected' : ''}>${escapeHtml(m.title)} (${escapeHtml(m.fileName)})</option>`).join('');
+
+  const allLabel = topicVal === 'ALL'
+    ? `★ All ${matches.length} Material(s) in ${subj} (Overall Subject Exam)`
+    : `★ All ${matches.length} Material(s) in ${subj} Topic ${topicVal}`;
+
+  const optionsHtml = [
+    ...(matches.length > 1 || topicVal === 'ALL'
+      ? [`<option value="__ALL__" ${!preId ? 'selected' : ''}>${escapeHtml(allLabel)}</option>`]
+      : []),
+    ...matches.map(m => `<option value="${m.id}" ${m.id === preId ? 'selected' : ''}>[T${m.topic}] ${escapeHtml(m.title)} (${escapeHtml(m.fileName)})</option>`)
+  ];
+  sel.innerHTML = optionsHtml.join('');
   warmUpMaterialsInBackground(matches);
 }
-
 
 async function runMaterialToQuiz() {
   if (currentUser.role !== 'Lecturer') return;
   const enrolled = currentUser.enrolled || [];
-  const mat = state.materials.find(m => m.id === document.getElementById('ai-mat-id')?.value);
+  const subj = document.getElementById('ai-subj-filter')?.value;
+  const topicVal = document.getElementById('ai-topic-filter')?.value;
+  const matChoice = document.getElementById('ai-mat-id')?.value;
 
-  if (!mat || !enrolled.includes(mat.subject)) {
-    return alert('You can only generate AI quizzes from materials belonging to your enrolled subjects.');
+  if (!subj || !enrolled.includes(subj)) {
+    return alert('You can only generate AI quizzes for your enrolled subjects.');
   }
 
   const statusEl = document.getElementById('ai-gen-status');
@@ -2743,36 +2731,67 @@ async function runMaterialToQuiz() {
     const qCount = parseInt(document.getElementById('ai-q-count').value) || 5;
     const diff = document.getElementById('ai-q-diff').value;
     const mix = document.getElementById('ai-q-mix').value;
+    const fullSubj = getSubjectFullTitle(subj);
 
-    const matData = await getCleanMaterialData(mat);
+    let targetMatData = null;
+    let visionMat = null;
+    let quizTitle = '';
+    let targetTopicNum = topicVal === 'ALL' ? 1 : (parseInt(topicVal) || 1);
+
+    if (matChoice === '__ALL__') {
+      const matches = state.materials.filter(m =>
+        m.subject === subj && (topicVal === 'ALL' || Number(m.topic) === parseInt(topicVal))
+      );
+      if (!matches.length) throw new Error('No uploaded materials found for this selection.');
+      const scopeLabel = topicVal === 'ALL' ? `${subj} Overall Subject` : `${subj} Topic ${topicVal}`;
+      const combined = await getCombinedMaterialsData(matches, scopeLabel, subj);
+      targetMatData = combined;
+      visionMat = matches.length === 1 ? matches[0] : combined.virtualMat;
+      currentAISourceMaterialName = `${matches.length} file(s) (${scopeLabel})`;
+      quizTitle = topicVal === 'ALL' ? `Overall Final Exam Quiz: ${subj}` : `Topic ${topicVal} Exam Quiz: ${subj}`;
+      targetTopicNum = topicVal === 'ALL' ? (matches[0]?.topic || 1) : parseInt(topicVal);
+    } else {
+      const mat = state.materials.find(m => m.id === matChoice);
+      if (!mat) throw new Error('Selected material was not found.');
+      targetMatData = await getCleanMaterialData(mat);
+      visionMat = mat;
+      currentAISourceMaterialName = mat.fileName;
+      quizTitle = `Exam Quiz: ${mat.title}`;
+      targetTopicNum = mat.topic || 1;
+    }
+
     const mixRule = mix === 'MCQ Only'
       ? 'Generate ONLY Multiple Choice ("MCQ") questions.'
       : (mix === 'MCQ and TF'
         ? 'Generate a mix of Multiple Choice ("MCQ") and True/False ("TF") questions.'
         : 'Generate a balanced mix of Multiple Choice ("MCQ"), True/False ("TF"), and Short Answer ("SA") questions.');
 
-    const promptText = `You are a university examiner writing ${qCount} "${diff}" assessment questions strictly grounded in "${mat.title}" (${mat.subject}). ${mixRule}
+    const promptText = `You are a senior Universiti Sains Malaysia (USM) lecturer for "${fullSubj}" creating ${qCount} "${diff}" assessment questions strictly grounded in the uploaded course material(s). ${mixRule}
 
-STRICT EXAM QUALITY RULES:
-1. Every question, option, and answer MUST be a complete, grammatically finished statement—NEVER cut sentences off mid-phrase (e.g. ending in "at a.") and NEVER splice two table columns together.
-2. NEVER copy numbered prefixes like "1." or start a question with ambiguous pronouns like "It", "This", or "They"—always name the exact concept.
-3. For "MCQ": 4 clear, complete options; "answer" MUST match the exact text of the single correct option.
-4. For "TF": complete factual statements (mix of True and False); "options": ["True", "False"].
-5. For "SA": ask an identification question whose "answer" is a 1-to-3 word technical term, with "aliases" for synonyms.
-6. Provide a clear 1-2 sentence "explanation" for every question.
+CRITICAL SUBJECT-ACCURATE RULES:
+1. Stay 100% inside the academic domain of "${fullSubj}" and the uploaded notes (e.g., if Data Analytics in R, ask about R functions, data structures, statistics, EDA; if NLP, ask about NLP models/text processing; if Graphics, Sustainability, Math, or Compilers, match that exact subject).
+2. NEVER copy incomplete lead-in lines ending with ":" or "as follows:" as an option or answer, and NEVER invent unrelated computer-hardware/compiler distractors for non-compiler courses.
+3. Every MCQ must have 4 plausible, complete options from the SAME subject domain, and "answer" MUST match the exact text of the correct option (do NOT write just "A" or "B").
+4. If multiple files/topics are provided, distribute the ${qCount} questions evenly across the key concepts and topics.
+5. For "TF": write clear, complete conceptual statements (mix of True and False) with "options": ["True", "False"].
+6. For "SA": ask a focused question whose "answer" is a concise 1-to-3 word technical term, function name, or metric, plus "aliases" for acceptable variations.
+7. Provide a clear 1-2 sentence "explanation" for every question teaching WHY the answer is correct.
 
-Return ONLY a JSON array:
+Return ONLY a valid JSON array:
 [{"type":"MCQ","prompt":"...","options":["...","...","...","..."],"answer":"...","aliases":[],"explanation":"..."}]
 
-Material Content:
-${matData.prose.slice(0, 16000)}`;
+Uploaded Course Material Content:
+${targetMatData.prose.slice(0, 26000)}`;
 
-    const aiRaw = await callVisionAwareAI(mat, matData.prose, promptText);
-    builderQuestions = normalizeAndValidateQuizArray(parseCleanJson(aiRaw), matData, mat, qCount);
-    currentAISourceMaterialName = mat.fileName;
+    const aiRaw = await callVisionAwareAI(visionMat?.fileId ? visionMat : null, targetMatData.prose, promptText);
+    const parsed = parseCleanJson(aiRaw);
+    if (!parsed && lastAIErrorReason) {
+      alert(`Note: Live AI could not be reached (${lastAIErrorReason}). Using offline note extractor instead—please check your Cloudflare Worker model (gemini-2.5-flash) and GEMINI_API_KEY.`);
+    }
+    builderQuestions = normalizeAndValidateQuizArray(parsed, targetMatData, visionMat, qCount);
 
     navigate('quizzes');
-    renderQuizBuilderModal([...enrolled], mat.subject, mat.topic, `Exam Quiz: ${mat.title}`, '', '');
+    renderQuizBuilderModal([...enrolled], subj, targetTopicNum, quizTitle, '', '');
   } catch (err) {
     console.error('AI Quiz Generation Error:', err);
     alert('Failed to generate quiz: ' + (err.message || err));
@@ -2852,6 +2871,9 @@ function reopenBuilder() {
 async function publishCreatedQuiz() {
   const title = document.getElementById('qb-title').value.trim();
   if (!title) return alert('Enter a Quiz Title.');
+  if (!builderQuestions.length || builderQuestions.some(q => !String(q.prompt || '').trim() || !String(q.answer || '').trim())) {
+    return alert('Please add at least 1 complete question with a prompt and correct answer.');
+  }
   const dur = parseInt(document.getElementById('qb-dur').value);
   const att = parseInt(document.getElementById('qb-att').value);
   if (!dur || dur < 1) return alert('Please enter a valid Duration (in minutes).');
@@ -3142,7 +3164,10 @@ function openRecentItem(type, id, subject) {
     quizNav = { step: 'detail', subject: q.subject, topic: q.topic, quizObj: q, running: false, timeLeft: 0, lastReview: null };
     navigate('quizzes');
   } else if (type === 'material') {
-    activeMaterialSubject = subject || null;
+    const m = state.materials.find(x => x.id === id);
+    activeMaterialSubject = m?.subject || subject || null;
+    activeMaterialTopic = m?.topic || null;
+    activeMaterialCategory = 'ALL';
     navigate('materials');
   }
 }
