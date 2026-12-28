@@ -2993,6 +2993,11 @@ function renderLeaderboardsView() {
     </div>`;
 }
 
+function getTodayISO() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 function renderAppointmentsView() {
   if (currentUser.role === 'Admin') return navigate('admin');
   const vp = document.getElementById('viewport'), months = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
@@ -3003,11 +3008,15 @@ function renderAppointmentsView() {
     return;
   }
   if (apptSubView === 'book') {
+    const todayISO = getTodayISO();
+    if (!selectedDateISO || selectedDateISO < todayISO) selectedDateISO = todayISO;
+
     const subjPool = currentUser.enrolled.length ? currentUser.enrolled : state.subjects.map(s => s.code);
     if (!selectedBookSubj || !subjPool.includes(selectedBookSubj)) selectedBookSubj = subjPool[0] || '';
     const lects = state.users.filter(u => u.role === 'Lecturer' && u.status === 'APPROVED' && (u.enrolled || []).includes(selectedBookSubj));
     const firstDay = new Date(calYear, calMonth, 1).getDay(), daysInM = new Date(calYear, calMonth + 1, 0).getDate();
-    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto"><button onclick="apptSubView='upcoming';renderAppointmentsView()" class="text-lg font-bold mb-2"><i class="fa-solid fa-arrow-left"></i></button><h3 class="lq-heading text-base font-bold text-purple-800 text-center mb-4">Book A Consultation</h3><div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center"><div class="md:col-span-6 bg-purple-300/60 rounded-3xl p-6 space-y-3"><select id="book-subj" onchange="selectedBookSubj=this.value;renderAppointmentsView()" class="lq-input bg-white font-bold">${subjPool.map(c => `<option value="${c}" ${c === selectedBookSubj ? 'selected' : ''}>${c}</option>`).join('')}</select><select id="book-lect" class="lq-input bg-white font-bold">${lects.length ? lects.map(l => `<option value="${l.id}">${escapeHtml(l.name)} (${escapeHtml(l.room)})</option>`).join('') : `<option value="">No lecturer enrolled in ${selectedBookSubj}</option>`}</select><input type="date" id="book-date" value="${selectedDateISO}" onchange="selectedDateISO=this.value;renderAppointmentsView()" class="lq-input bg-white font-bold text-center" /><select id="book-time" class="lq-input bg-white font-bold"><option>09:00 AM - 10:00 AM</option><option>10:00 AM - 11:00 AM</option><option>11:00 AM - 12:00 PM</option><option>02:00 PM - 03:00 PM</option><option>03:30 PM - 04:30 PM</option><option>04:30 PM - 05:30 PM</option></select><textarea id="book-purpose" rows="2" placeholder="Consultation purpose..." class="w-full bg-white rounded-2xl p-3 text-xs font-semibold"></textarea><button onclick="submitStudentPreferredBooking()" class="lq-heading lq-yellow-pill w-full py-2.5 rounded-full text-xs font-extrabold">REQUEST CONSULTATION TIME</button></div><div class="md:col-span-6 bg-purple-300/60 rounded-3xl p-6"><div class="flex justify-between items-center bg-purple-200 rounded-full px-4 py-2 mb-3"><button onclick="calMonth--;if(calMonth<0){calMonth=11;calYear--;}renderAppointmentsView()" class="font-bold">&lt;</button><span class="lq-heading text-xs font-bold">${months[calMonth]} ${calYear}</span><button onclick="calMonth++;if(calMonth>11){calMonth=0;calYear++;}renderAppointmentsView()" class="font-bold">&gt;</button></div><div class="grid grid-cols-7 gap-1 text-center text-[10px] lq-heading font-bold mb-2"><span>SU</span><span>MO</span><span>TU</span><span>WE</span><span>TH</span><span>FR</span><span>SA</span></div><div class="grid grid-cols-7 gap-1 text-center">${Array.from({length:firstDay},()=>`<span></span>`).join('')}${Array.from({length:daysInM},(_,i)=>{ const d=i+1, iso=`${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; return `<button onclick="selectedDateISO='${iso}';renderAppointmentsView()" class="w-8 h-8 rounded-full text-[11px] font-bold mx-auto ${selectedDateISO===iso?'bg-yellow-300 ring-2 ring-purple-800':'bg-white/80'}">${d}</button>`; }).join('')}</div></div></div></div>`;
+
+    vp.innerHTML = `<div class="lq-card-grad rounded-[36px] p-8 max-w-4xl mx-auto"><button onclick="apptSubView='upcoming';renderAppointmentsView()" class="text-lg font-bold mb-2"><i class="fa-solid fa-arrow-left"></i></button><h3 class="lq-heading text-base font-bold text-purple-800 text-center mb-4">Book A Consultation</h3><div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center"><div class="md:col-span-6 bg-purple-300/60 rounded-3xl p-6 space-y-3"><select id="book-subj" onchange="selectedBookSubj=this.value;renderAppointmentsView()" class="lq-input bg-white font-bold">${subjPool.map(c => `<option value="${c}" ${c === selectedBookSubj ? 'selected' : ''}>${c}</option>`).join('')}</select><select id="book-lect" class="lq-input bg-white font-bold">${lects.length ? lects.map(l => `<option value="${l.id}">${escapeHtml(l.name)} (${escapeHtml(l.room)})</option>`).join('') : `<option value="">No lecturer enrolled in ${selectedBookSubj}</option>`}</select><input type="date" id="book-date" min="${todayISO}" value="${selectedDateISO}" onchange="if(this.value < '${todayISO}'){alert('Consultation date cannot be in the past.');this.value='${todayISO}';}selectedDateISO=this.value;renderAppointmentsView()" class="lq-input bg-white font-bold text-center" /><select id="book-time" class="lq-input bg-white font-bold"><option>09:00 AM - 10:00 AM</option><option>10:00 AM - 11:00 AM</option><option>11:00 AM - 12:00 PM</option><option>02:00 PM - 03:00 PM</option><option>03:30 PM - 04:30 PM</option><option>04:30 PM - 05:30 PM</option></select><textarea id="book-purpose" rows="2" placeholder="Consultation purpose..." class="w-full bg-white rounded-2xl p-3 text-xs font-semibold"></textarea><button onclick="submitStudentPreferredBooking()" class="lq-heading lq-yellow-pill w-full py-2.5 rounded-full text-xs font-extrabold">REQUEST CONSULTATION TIME</button></div><div class="md:col-span-6 bg-purple-300/60 rounded-3xl p-6"><div class="flex justify-between items-center bg-purple-200 rounded-full px-4 py-2 mb-3"><button onclick="calMonth--;if(calMonth<0){calMonth=11;calYear--;}renderAppointmentsView()" class="font-bold">&lt;</button><span class="lq-heading text-xs font-bold">${months[calMonth]} ${calYear}</span><button onclick="calMonth++;if(calMonth>11){calMonth=0;calYear++;}renderAppointmentsView()" class="font-bold">&gt;</button></div><div class="grid grid-cols-7 gap-1 text-center text-[10px] lq-heading font-bold mb-2"><span>SU</span><span>MO</span><span>TU</span><span>WE</span><span>TH</span><span>FR</span><span>SA</span></div><div class="grid grid-cols-7 gap-1 text-center">${Array.from({length:firstDay},()=>`<span></span>`).join('')}${Array.from({length:daysInM},(_,i)=>{ const d=i+1, iso=`${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, isPast=iso<todayISO; return isPast ? `<button disabled class="w-8 h-8 rounded-full text-[11px] font-bold mx-auto bg-slate-200/60 text-slate-400 cursor-not-allowed">${d}</button>` : `<button onclick="selectedDateISO='${iso}';renderAppointmentsView()" class="w-8 h-8 rounded-full text-[11px] font-bold mx-auto ${selectedDateISO===iso?'bg-yellow-300 ring-2 ring-purple-800':'bg-white/80 hover:bg-purple-100'}">${d}</button>`; }).join('')}</div></div></div></div>`;
     return;
   }
   const hist = myAppts.filter(a => a.state === 'history');
@@ -3017,6 +3026,7 @@ function renderAppointmentsView() {
 async function submitStudentPreferredBooking() {
   const subj = document.getElementById('book-subj').value, lid = document.getElementById('book-lect').value, dateISO = document.getElementById('book-date').value, time = document.getElementById('book-time').value, purpose = document.getElementById('book-purpose').value.trim();
   if (!lid) return alert('No lecturer is enrolled in this subject.');
+  if (!dateISO || dateISO < getTodayISO()) return alert('Consultation date cannot be in the past.');
   if (!purpose) return alert('Enter consultation purpose.');
   if (state.appointments.some(a => a.state === 'upcoming' && a.status === 'APPROVED' && a.lecturerId === lid && a.dateISO === dateISO && a.time === time)) return alert('Conflict: Lecturer already has a confirmed booking at that time.');
   const lect = state.users.find(u => u.id === lid);
@@ -3028,12 +3038,37 @@ async function lecturerProceedAppointment(id) {
   if (state.appointments.some(o => o.id !== id && o.state === 'upcoming' && o.status === 'APPROVED' && o.lecturerId === currentUser.id && o.dateISO === a.dateISO && o.time === a.time)) return alert('Conflict with an already approved slot! Click "Offer Free Times" instead.');
   a.status = 'APPROVED'; await saveState(); renderAppointmentsView();
 }
-function openCounterOfferModal(id) { const a = state.appointments.find(x => x.id === id); tempCounterSlots = [{ dateISO: a.dateISO, time: '10:00 AM - 11:00 AM' }, { dateISO: a.dateISO, time: '02:00 PM - 03:00 PM' }]; renderCounterModal(id, ''); }
-function renderCounterModal(id, note) {
-  const times = ['09:00 AM - 10:00 AM','10:00 AM - 11:00 AM','11:00 AM - 12:00 PM','02:00 PM - 03:00 PM','03:30 PM - 04:30 PM','04:30 PM - 05:30 PM'];
-  openModal(`<div class="space-y-4 max-w-xl mx-auto"><h3 class="lq-heading text-sm font-bold text-purple-900">Offer Multiple Free Time Options</h3><input type="text" id="co-note" value="${escapeHtml(note)}" placeholder="Optional note to student..." class="lq-input bg-white font-semibold" /><div class="space-y-2 max-h-56 overflow-y-auto custom-scroll">${tempCounterSlots.map((s, i) => `<div class="bg-white p-2.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs"><span class="font-bold">Option #${i + 1}</span><input type="date" value="${s.dateISO}" onchange="tempCounterSlots[${i}].dateISO=this.value" class="bg-purple-50 rounded-xl px-2 py-1 font-bold" /><select onchange="tempCounterSlots[${i}].time=this.value" class="bg-purple-50 rounded-xl px-2 py-1 font-bold">${times.map(t => `<option ${s.time === t ? 'selected' : ''}>${t}</option>`).join('')}</select>${tempCounterSlots.length > 1 ? `<button onclick="tempCounterSlots.splice(${i},1);renderCounterModal('${id}',document.getElementById('co-note').value)" class="text-red-600 font-bold">✕</button>` : ''}</div>`).join('')}</div><button onclick="tempCounterSlots.push({dateISO:'${selectedDateISO}',time:'03:30 PM - 04:30 PM'});renderCounterModal('${id}',document.getElementById('co-note').value)" class="bg-purple-200 text-purple-950 text-xs font-bold px-4 py-1.5 rounded-full">+ Add Another Free Time</button><div class="flex justify-end gap-2"><button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white text-xs font-bold">Cancel</button><button onclick="sendCounterOffer('${id}')" class="lq-heading lq-yellow-pill px-6 py-2 rounded-full text-xs font-extrabold">Send Options</button></div></div>`);
+function openCounterOfferModal(id) {
+  const a = state.appointments.find(x => x.id === id);
+  const todayISO = getTodayISO();
+  const baseDate = (a.dateISO && a.dateISO >= todayISO) ? a.dateISO : todayISO;
+  tempCounterSlots = [
+    { dateISO: baseDate, time: '10:00 AM - 11:00 AM' },
+    { dateISO: baseDate, time: '02:00 PM - 03:00 PM' }
+  ];
+  renderCounterModal(id, '');
 }
-async function sendCounterOffer(id) { const a = state.appointments.find(x => x.id === id); a.status = 'COUNTER_OFFERED'; a.lecturerNote = document.getElementById('co-note').value.trim(); a.proposedSlots = JSON.parse(JSON.stringify(tempCounterSlots)); await saveState(); closeModal(); renderAppointmentsView(); }
+
+function renderCounterModal(id, note) {
+  const todayISO = getTodayISO();
+  const defaultDate = (selectedDateISO && selectedDateISO >= todayISO) ? selectedDateISO : todayISO;
+  const times = ['09:00 AM - 10:00 AM','10:00 AM - 11:00 AM','11:00 AM - 12:00 PM','02:00 PM - 03:00 PM','03:30 PM - 04:30 PM','04:30 PM - 05:30 PM'];
+  openModal(`<div class="space-y-4 max-w-xl mx-auto"><h3 class="lq-heading text-sm font-bold text-purple-900">Offer Multiple Free Time Options</h3><input type="text" id="co-note" value="${escapeHtml(note)}" placeholder="Optional note to student..." class="lq-input bg-white font-semibold" /><div class="space-y-2 max-h-56 overflow-y-auto custom-scroll">${tempCounterSlots.map((s, i) => `<div class="bg-white p-2.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs"><span class="font-bold">Option #${i + 1}</span><input type="date" min="${todayISO}" value="${s.dateISO}" onchange="if(this.value<'${todayISO}'){alert('Consultation date cannot be in the past.');this.value='${todayISO}';}tempCounterSlots[${i}].dateISO=this.value" class="bg-purple-50 rounded-xl px-2 py-1 font-bold" /><select onchange="tempCounterSlots[${i}].time=this.value" class="bg-purple-50 rounded-xl px-2 py-1 font-bold">${times.map(t => `<option ${s.time === t ? 'selected' : ''}>${t}</option>`).join('')}</select>${tempCounterSlots.length > 1 ? `<button onclick="tempCounterSlots.splice(${i},1);renderCounterModal('${id}',document.getElementById('co-note').value)" class="text-red-600 font-bold">✕</button>` : ''}</div>`).join('')}</div><button onclick="tempCounterSlots.push({dateISO:'${defaultDate}',time:'03:30 PM - 04:30 PM'});renderCounterModal('${id}',document.getElementById('co-note').value)" class="bg-purple-200 text-purple-950 text-xs font-bold px-4 py-1.5 rounded-full">+ Add Another Free Time</button><div class="flex justify-end gap-2"><button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white text-xs font-bold">Cancel</button><button onclick="sendCounterOffer('${id}')" class="lq-heading lq-yellow-pill px-6 py-2 rounded-full text-xs font-extrabold">Send Options</button></div></div>`);
+}
+
+async function sendCounterOffer(id) {
+  const todayISO = getTodayISO();
+  if (tempCounterSlots.some(s => !s.dateISO || s.dateISO < todayISO)) {
+    return alert('Offered consultation dates cannot be in the past.');
+  }
+  const a = state.appointments.find(x => x.id === id);
+  a.status = 'COUNTER_OFFERED';
+  a.lecturerNote = document.getElementById('co-note').value.trim();
+  a.proposedSlots = JSON.parse(JSON.stringify(tempCounterSlots));
+  await saveState();
+  closeModal();
+  renderAppointmentsView();
+}
 async function studentSelectProposedSlot(id, idx) {
   const a = state.appointments.find(x => x.id === id), chosen = a.proposedSlots[idx];
   if (state.appointments.some(o => o.id !== id && o.state === 'upcoming' && o.status === 'APPROVED' && o.lecturerId === a.lecturerId && o.dateISO === chosen.dateISO && o.time === chosen.time)) return alert('Slot was just taken—please choose another option.');
