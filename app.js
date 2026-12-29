@@ -3149,7 +3149,27 @@ function toggleDarkMode() {
 }
 function getRecentItems() {
   if (!currentUser) return [];
-  try { return JSON.parse(localStorage.getItem('lq_recent_' + currentUser.id) || '[]'); } catch (_) { return []; }
+  try {
+    const raw = JSON.parse(localStorage.getItem('lq_recent_' + currentUser.id) || '[]');
+    const validSubjects = new Set((state.subjects || []).map(s => s.code));
+    const allowedSubjects = currentUser.role === 'Admin'
+      ? validSubjects
+      : new Set((currentUser.enrolled || []).filter(c => validSubjects.has(c)));
+
+    const filtered = raw.filter(item => {
+      if (!item?.subject || !allowedSubjects.has(item.subject)) return false;
+      if (item.type === 'quiz') return (state.quizzes || []).some(q => q.id === item.id);
+      if (item.type === 'material') return (state.materials || []).some(m => m.id === item.id);
+      return true;
+    });
+
+    if (filtered.length !== raw.length) {
+      localStorage.setItem('lq_recent_' + currentUser.id, JSON.stringify(filtered));
+    }
+    return filtered;
+  } catch (_) {
+    return [];
+  }
 }
 function recordRecentItem(item) {
   if (!currentUser || !item?.id) return;
